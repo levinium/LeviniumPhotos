@@ -127,7 +127,9 @@ filters shown as live thumbnails of your photo, each with a strength slider.
   deleted for good there, one by one or all together with **Empty trash**. The app asks first
   (**Move to trash** or **Delete permanently**). Android then asks once more with its own **Allow**
   button, unless you turn on **Media management** for the app (Android 12 and later; the app's
-  dialog links to it).
+  dialog links to it). It only works while the app may see all photos.
+- **Permissions.** The menu's Permissions page shows whether the app may see all photos and
+  whether Media management is on, with a button to change each.
 - **Non-destructive editing.** The document is the original bitmap plus an ordered list of
   operations. Nothing is baked in until you save, so every operation stays editable for the
   whole session: move or resize a box, recolour an arrow, retype a text, switch a blur to

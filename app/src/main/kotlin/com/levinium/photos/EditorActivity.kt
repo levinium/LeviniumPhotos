@@ -1,5 +1,6 @@
 package com.levinium.photos
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -19,7 +20,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ShareCompat
 import androidx.core.content.IntentCompat
@@ -28,10 +32,12 @@ import androidx.core.net.toUri
 import com.levinium.photos.io.MediaAccess
 import com.levinium.photos.io.MediaImage
 import com.levinium.photos.io.MediaLibrary
-import com.levinium.photos.ui.RemoveDialog
 import com.levinium.photos.ui.EditorScreen
 import com.levinium.photos.ui.GalleryActions
 import com.levinium.photos.ui.GalleryScreen
+import com.levinium.photos.ui.PermissionActions
+import com.levinium.photos.ui.PermissionsDialog
+import com.levinium.photos.ui.RemoveDialog
 import com.levinium.photos.ui.ViewerActions
 import com.levinium.photos.ui.ViewerScreen
 
@@ -52,6 +58,9 @@ class EditorActivity : ComponentActivity() {
         gallery.select(emptyList())
         gallery.refresh()
     }
+
+    /** Whether the Permissions page is showing. */
+    private var permissionsOpen by mutableStateOf(false)
 
     /** Opened to edit a photo by another app: there is no gallery to go back to. */
     private val broughtImage get() = imageUri(intent) != null
@@ -87,6 +96,7 @@ class EditorActivity : ComponentActivity() {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
             browseFiles = { documents.launch(arrayOf("image/*")) },
+            openPermissions = { permissionsOpen = true },
         )
 
         setContent {
@@ -120,6 +130,18 @@ class EditorActivity : ComponentActivity() {
             viewed != null && gallery.shown.isNotEmpty() ->
                 Viewer(gallery.shown, viewed, onClose = { gallery.view(null) })
             else -> screens.SaveableStateProvider("gallery") { GalleryScreen(gallery, actions) }
+        }
+        if (permissionsOpen) {
+            PermissionsDialog(
+                gallery.access,
+                gallery.mediaManaged,
+                PermissionActions(
+                    changePhotoAccess = ::requestAccess,
+                    openMediaManagement = remover::openMediaSettings,
+                    openAppSettings = ::openAppSettings,
+                ),
+                onDismiss = { permissionsOpen = false },
+            )
         }
         remover.pending?.let {
             RemoveDialog(
@@ -197,9 +219,7 @@ class EditorActivity : ComponentActivity() {
         val asked = prefs.getBoolean(ASKED_KEY, false)
         val canAsk = MediaLibrary.permissions.any(::shouldShowRequestPermissionRationale)
         if (asked && !canAsk && MediaLibrary.access(this) == MediaAccess.NONE) {
-            startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()),
-            )
+            openAppSettings()
         } else {
             prefs.edit { putBoolean(ASKED_KEY, true) }
             askAccess.launch(MediaLibrary.permissions)
@@ -213,3 +233,7 @@ class EditorActivity : ComponentActivity() {
         else -> null
     }
 }
+
+/** Opens Android's settings page for this app. */
+private fun Activity.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))

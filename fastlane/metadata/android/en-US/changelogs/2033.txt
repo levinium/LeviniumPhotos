@@ -1,0 +1,2 @@
+- Icons in the menus.
+- Permissions page in the menu: see whether the app may see all photos and whether Media management is on, with a button to change each.

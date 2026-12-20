@@ -38,6 +38,10 @@ class GalleryViewModel(app: Application, private val state: SavedStateHandle) : 
 
     var access by mutableStateOf(MediaLibrary.access(app))
         private set
+
+    /** See [MediaLibrary.mediaManaged]; read again with [access]. */
+    var mediaManaged by mutableStateOf(MediaLibrary.mediaManaged(app))
+        private set
     var images by mutableStateOf<List<MediaImage>>(emptyList())
         private set
     var folders by mutableStateOf<List<MediaFolder>>(emptyList())
@@ -168,6 +172,7 @@ class GalleryViewModel(app: Application, private val state: SavedStateHandle) : 
             if (delayed) delay(REFRESH_DELAY_MS)
             val app = getApplication<Application>()
             access = MediaLibrary.access(app)
+            mediaManaged = MediaLibrary.mediaManaged(app)
             if (access == MediaAccess.NONE) {
                 images = emptyList()
                 folders = emptyList()

@@ -61,6 +61,13 @@ object MediaLibrary {
     /** Every image the app can see, newest first, and the names of their folders. */
     fun query(context: Context): Pair<List<MediaImage>, Map<Long, String>> = read(context, trashed = false)
 
+    /**
+     * Whether the user turned on Media management for this app, which spares them Android's own
+     * Allow dialog when deleting; null before Android 12, which has no such setting.
+     */
+    fun mediaManaged(context: Context): Boolean? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaStore.canManageMedia(context) else null
+
     /** Whether Android keeps deleted photos for a while, so they can be put back. */
     val hasTrash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 

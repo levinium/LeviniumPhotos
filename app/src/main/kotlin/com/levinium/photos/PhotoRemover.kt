@@ -92,9 +92,9 @@ class PhotoRemover(private val activity: ComponentActivity, private val onChange
     /** Opens Android's Media management page for this app, where it can skip Android's dialog. */
     fun openMediaSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        pending = null
         val page = Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, "package:${activity.packageName}".toUri())
         runCatching { activity.startActivity(page) }.onFailure { toast("This phone has no Media management setting") }
+        pending = null
     }
 
     /** Has Android ask about the photos left, as many at a time as it accepts. */

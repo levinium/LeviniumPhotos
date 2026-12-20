@@ -21,6 +21,10 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -152,6 +156,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Save as copy") },
+                                leadingIcon = { Icon(Icons.Outlined.FileCopy, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     vm.saveCopy()
@@ -159,6 +164,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                             )
                             DropdownMenuItem(
                                 text = { Text("Overwrite original…") },
+                                leadingIcon = { Icon(Icons.Outlined.SaveAs, contentDescription = null) },
                                 enabled = vm.sourceUri != null,
                                 onClick = {
                                     menuOpen = false
@@ -167,6 +173,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                             )
                             DropdownMenuItem(
                                 text = { Text("Edit history") },
+                                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
                                 enabled = vm.canUndo || vm.canRedo,
                                 onClick = {
                                     menuOpen = false
@@ -175,6 +182,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                             )
                             DropdownMenuItem(
                                 text = { Text("About") },
+                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     aboutOpen = true

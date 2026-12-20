@@ -13,6 +13,10 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,8 +58,9 @@ fun GalleryBar(
     var aboutOpen by remember { mutableStateOf(false) }
 
     @Composable
-    fun Entry(text: String, onClick: () -> Unit) = DropdownMenuItem(
+    fun Entry(icon: ImageVector, text: String, onClick: () -> Unit) = DropdownMenuItem(
         text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
         onClick = {
             menuOpen = false
             onClick()
@@ -73,9 +78,10 @@ fun GalleryBar(
             Box {
                 BarButton(Icons.Filled.MoreVert, "More options") { menuOpen = true }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    onTrash?.let { Entry("Trash", it) }
-                    Entry("Pick with Android's photo picker", actions.pickWithSystem)
-                    Entry("About") { aboutOpen = true }
+                    onTrash?.let { Entry(Icons.Outlined.Delete, "Trash", it) }
+                    Entry(Icons.Outlined.PhotoLibrary, "Pick with Android's photo picker", actions.pickWithSystem)
+                    Entry(Icons.Outlined.VerifiedUser, "Permissions", actions.openPermissions)
+                    Entry(Icons.Outlined.Info, "About") { aboutOpen = true }
                 }
             }
         },

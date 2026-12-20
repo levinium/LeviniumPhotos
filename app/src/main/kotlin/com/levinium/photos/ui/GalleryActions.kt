@@ -10,4 +10,12 @@ class GalleryActions(
     val askAccess: () -> Unit,
     val pickWithSystem: () -> Unit,
     val browseFiles: () -> Unit,
+    val openPermissions: () -> Unit,
+)
+
+/** What the Permissions page can open. */
+class PermissionActions(
+    val changePhotoAccess: () -> Unit,
+    val openMediaManagement: () -> Unit,
+    val openAppSettings: () -> Unit,
 )
