@@ -28,7 +28,7 @@ import androidx.core.net.toUri
 import com.levinium.photos.io.MediaAccess
 import com.levinium.photos.io.MediaImage
 import com.levinium.photos.io.MediaLibrary
-import com.levinium.photos.ui.DeleteDialog
+import com.levinium.photos.ui.RemoveDialog
 import com.levinium.photos.ui.EditorScreen
 import com.levinium.photos.ui.GalleryActions
 import com.levinium.photos.ui.GalleryScreen
@@ -121,8 +121,13 @@ class EditorActivity : ComponentActivity() {
                 Viewer(gallery.shown, viewed, onClose = { gallery.view(null) })
             else -> screens.SaveableStateProvider("gallery") { GalleryScreen(gallery, actions) }
         }
-        if (remover.toConfirm.isNotEmpty()) {
-            DeleteDialog(remover.toConfirm.size, onDelete = remover::confirm, onDismiss = remover::cancel)
+        remover.pending?.let {
+            RemoveDialog(
+                it,
+                onConfirm = remover::confirm,
+                onDismiss = remover::cancel,
+                onSkipAndroid = remover::openMediaSettings.takeIf { remover.canSkipAndroidsDialog },
+            )
         }
     }
 

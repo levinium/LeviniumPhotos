@@ -80,7 +80,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { shown = c }) { Text("Licence") }
+                        TextButton(onClick = { shown = c }) { Text("Show licence") }
                     }
                 }
             }

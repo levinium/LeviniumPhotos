@@ -12,6 +12,9 @@
 
     <!-- The gallery start screen lists photos and folders. Android 14 lets the user pick which. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Android 12+: a setting the user may turn on so that Android does not ask a second time,
+         after this app's own dialog, before moving photos to the trash or deleting them. -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"

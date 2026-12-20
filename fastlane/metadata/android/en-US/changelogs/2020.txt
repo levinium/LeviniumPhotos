@@ -1,0 +1,3 @@
+- Deleting asks in plain words first: "Move to trash" or "Delete permanently".
+- Android 12 and later: turn on Media management for the app so that Android stops asking a second time.
+- Clearer button names throughout.

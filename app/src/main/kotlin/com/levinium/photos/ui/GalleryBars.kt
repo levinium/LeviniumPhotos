@@ -1,6 +1,8 @@
 package com.levinium.photos.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -32,8 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.levinium.photos.PendingRemoval
 import com.levinium.photos.Removal
 import com.levinium.photos.io.MediaImage
+import com.levinium.photos.io.MediaLibrary
 
 /** The gallery's top bar: where you are, the way back, and the menu. A null way is not offered. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,12 +102,12 @@ fun SelectionBar(
             BarButton(Icons.Filled.SelectAll, "Select all", onSelectAll)
             if (inTrash) {
                 BarButton(Icons.Filled.RestoreFromTrash, "Restore") { actions.remove(selected, Removal.RESTORE) }
-                BarButton(Icons.Filled.DeleteForever, "Delete for good") {
+                BarButton(Icons.Filled.DeleteForever, "Delete permanently") {
                     actions.remove(selected, Removal.FOREVER)
                 }
             } else {
                 BarButton(Icons.Filled.Share, "Share") { actions.share(selected) }
-                BarButton(Icons.Filled.Delete, "Delete") { actions.remove(selected, Removal.TRASH) }
+                BarButton(Icons.Filled.Delete, "Move to trash") { actions.remove(selected, Removal.TRASH) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -116,22 +121,57 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
 }
 
-/** Android 10 and older have no trash, so the app asks before deleting [count] photos for good. */
+/**
+ * Asks before moving photos to the trash or deleting them for good, with a button that says which.
+ * [onSkipAndroid], when given, opens the setting that spares the user Android's own second dialog.
+ */
 @Composable
-fun DeleteDialog(count: Int, onDelete: () -> Unit, onDismiss: () -> Unit) {
+fun RemoveDialog(
+    removal: PendingRemoval,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onSkipAndroid: (() -> Unit)?,
+) {
+    val count = removal.images.size
+    val them = if (count == 1) "this photo" else "%,d photos".format(count)
+    val forever = removal.kind == Removal.FOREVER
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (count == 1) "Delete this photo?" else "Delete $count photos?") },
-        text = { Text("This version of Android has no trash, so this cannot be undone.") },
+        title = { Text(if (forever) "Permanently delete $them?" else "Move $them to the trash?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    when {
+                        !forever -> "You can restore it from Trash for about 30 days.".plural(count)
+                        MediaLibrary.hasTrash -> "It cannot be restored afterwards.".plural(count)
+                        else -> "This version of Android has no trash, so it cannot be restored.".plural(count)
+                    },
+                )
+                if (removal.androidAsksToo) {
+                    Text(
+                        "Android then asks once more in its own dialog. Its button says Allow.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                onSkipAndroid?.let { TextButton(onClick = it) { Text("Stop Android asking too") } }
+            }
+        },
         confirmButton = {
             Button(
-                onClick = onDelete,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text("Delete") }
+                onClick = onConfirm,
+                colors = if (forever) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    )
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
+            ) { Text(if (forever) "Delete permanently" else "Move to trash") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** "It ... " in the singular becomes "They ..." for several photos. */
+private fun String.plural(count: Int) = if (count == 1) this else replaceFirst("It ", "They ").replace(" it ", " them ")

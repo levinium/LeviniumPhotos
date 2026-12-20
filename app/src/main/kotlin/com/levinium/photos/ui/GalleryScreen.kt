@@ -130,7 +130,7 @@ private fun partialBanner(vm: GalleryViewModel, actions: GalleryActions): (@Comp
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = actions.askAccess) { Text("Change") }
+                TextButton(onClick = actions.askAccess) { Text("Choose photos") }
             }
         }
     }

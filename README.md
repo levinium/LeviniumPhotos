@@ -124,7 +124,10 @@ filters shown as live thumbnails of your photo, each with a strength slider.
   you save an edited copy, the viewer shows that copy, so Share never sends the original by mistake.
 - **Several at once.** Hold a photo to start selecting, then share or delete the lot.
 - **Trash.** On Android 11 and later, deleted photos can be restored from the menu's Trash, or
-  deleted for good there, one by one or all together with **Empty trash**. Android itself asks you to confirm each time.
+  deleted for good there, one by one or all together with **Empty trash**. The app asks first
+  (**Move to trash** or **Delete permanently**). Android then asks once more with its own **Allow**
+  button, unless you turn on **Media management** for the app (Android 12 and later; the app's
+  dialog links to it).
 - **Non-destructive editing.** The document is the original bitmap plus an ordered list of
   operations. Nothing is baked in until you save, so every operation stays editable for the
   whole session: move or resize a box, recolour an arrow, retype a text, switch a blur to

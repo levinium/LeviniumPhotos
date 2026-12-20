@@ -511,7 +511,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(ClipData.newPlainText("Text from image", text))
         // Android 13 and later show their own confirmation.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message = "Copied"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message = "Text copied"
     }
 
     // ---- session: survives Android ending the process while the editor is in the background ----
@@ -885,7 +885,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
             needsStoragePermission = true
             return
         }
-        runOutput {
+        runOutput("Could not save the copy") {
             val bmp = exportBitmap() ?: return@runOutput
             savedCopy = withContext(Dispatchers.IO) {
                 ImageIo.saveCopy(getApplication(), bmp, img.displayName, img.mime)
@@ -899,7 +899,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     fun overwrite() {
         val img = image ?: return
         val uri = sourceUri ?: return
-        runOutput {
+        runOutput("Could not overwrite the original") {
             val bmp = exportBitmap() ?: return@runOutput
             try {
                 withContext(Dispatchers.IO) { ImageIo.overwrite(getApplication(), uri, bmp, img.mime) }
@@ -928,7 +928,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
 
     fun share() {
         val img = image ?: return
-        runOutput {
+        runOutput("Could not prepare the image to share") {
             val bmp = exportBitmap() ?: return@runOutput
             shareIntent = withContext(Dispatchers.IO) {
                 ImageIo.shareIntent(getApplication(), bmp, img.displayName, img.mime)
@@ -936,14 +936,15 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         }
     }
 
-    private fun runOutput(block: suspend () -> Unit) {
+    /** Runs a save or share; on failure, [failed] and the reason become the message. */
+    private fun runOutput(failed: String, block: suspend () -> Unit) {
         if (busy) return
         viewModelScope.launch {
             busy = true
             try {
                 block()
             } catch (e: Exception) {
-                message = "Failed: ${e.message ?: e.javaClass.simpleName}"
+                message = "$failed: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 busy = false
             }

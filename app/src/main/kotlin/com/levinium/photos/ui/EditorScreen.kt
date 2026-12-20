@@ -218,7 +218,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                 Button(onClick = {
                     confirmOverwrite = false
                     vm.overwrite()
-                }) { Text("Overwrite") }
+                }) { Text("Overwrite original") }
             },
             dismissButton = { TextButton(onClick = { confirmOverwrite = false }) { Text("Cancel") } },
         )
@@ -240,7 +240,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                     TextButton(onClick = {
                         confirmClose = false
                         onExit()
-                    }) { Text("Discard") }
+                    }) { Text("Discard edits") }
                     TextButton(onClick = { confirmClose = false }) { Text("Cancel") }
                 }
             },
@@ -283,7 +283,7 @@ private fun TextDialog(vm: EditorViewModel, initial: String) {
                         TextOp(vm.newId(), draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground),
                     )
                 }
-            }) { Text("Done") }
+            }) { Text(if (vm.textDraft?.editingId != null) "Update text" else "Add text") }
         },
         dismissButton = { TextButton(onClick = { vm.textDraft = null }) { Text("Cancel") } },
     )

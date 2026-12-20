@@ -82,9 +82,14 @@ facts that a new session on any computer needs on top of it.
   come from `ContentResolver.loadThumbnail` with an `LruCache`. Photos only, no videos.
 - **The app was Levinium Photo Editor (`com.levinium.photoeditor`) up to 0.1.1.** The local folder may
   still have the old name. Leave the old release notes and changelogs as they are.
-- **Deleting goes through `PhotoRemover`.** Android 11+: `createTrashRequest`, where Android's own dialog
-  is the confirmation, so add no second one. Android 8 to 10 have no trash: `DeleteDialog` warns that
-  it is final, then deletes one by one (Android 10 asks per photo via `RecoverableSecurityException`).
+- **Deleting goes through `PhotoRemover`.** The app always asks first in `RemoveDialog`, with a button naming
+  the action (Move to trash / Delete permanently); restoring asks nothing of its own. Android 11+ then
+  shows its own `createTrashRequest` / `createDeleteRequest` dialog, whose button says Allow and cannot be
+  renamed, unless the user turned on Media management (`MANAGE_MEDIA`, Android 12+), which the dialog
+  links to. Android 8 to 10 have no trash: deleting is final and goes one by one (Android 10 asks per
+  photo another app made, via `RecoverableSecurityException`).
+- **Buttons name their action** ("Add text", "Discard edits", "Overwrite original"), never OK, Done, Yes,
+  Allow or Confirm. Sentence case.
 - **Viewer gestures share with the pager** (`ui/ZoomImage.kt`): one finger is left unconsumed when the
   photo is not zoomed or is at its edge, so the pager can turn the page. Zoom maths is `model/Zoom.kt`.
 - **After Save copy, the viewer shows the copy, not the original** (`GalleryViewModel.viewCopy`). Going
