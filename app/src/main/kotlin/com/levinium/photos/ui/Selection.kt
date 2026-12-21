@@ -120,7 +120,7 @@ fun grabOf(op: DrawOp, view: SourceView, at: Offset, layout: HandleLayout): Grab
             add(view.screen(op.to) to Grab.ArrowTo)
             add(view.screen(op.from) to Grab.ArrowFrom)
         }
-        (op as? TextOp)?.tail?.let { add(view.screen(it) to Grab.Tail) }
+        (op as? TextOp)?.pointer?.let { add(view.screen(it) to Grab.Tail) }
     }
     val corners = pts.orEmpty().mapIndexed { i, c -> c to Grab.Corner(i) }
     return points.firstOrNull { near(it.first) }?.second
@@ -203,7 +203,7 @@ internal suspend fun AwaitPointerEventScope.dragSelection(
         else -> {
             vm.setLive(null)
             if (!far && wasSelected && op is TextOp) {
-                vm.textDraft = TextDraft(op.at, op.lin, op.text, op.id, op.isBubble)
+                vm.textDraft = TextDraft(op.at, op.lin, op.text, op.id, op.isBubble, op.kind)
             }
         }
     }

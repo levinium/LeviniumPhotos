@@ -40,6 +40,19 @@ enum class ShapeKind(val label: String) { RECT("Box"), ROUNDED("Rounded"), ELLIP
 enum class RegionMode(val label: String) { BLUR("Blur"), PIXELATE("Pixelate"), BOX("Box") }
 
 /**
+ * What a comic bubble looks like. All but [CAPTION] (a narration box) and [SOUND] (outlined
+ * lettering, no box) point at their [TextOp.tail]. The names are stored in saved sessions: add, never rename.
+ */
+enum class BubbleKind(val label: String, val noun: String, val pointed: Boolean = true) {
+    SPEECH("Speech", "Speech bubble"),
+    THOUGHT("Thought", "Thought bubble"),
+    SHOUT("Shout", "Shout bubble"),
+    WHISPER("Whisper", "Whisper bubble"),
+    CAPTION("Caption", "Caption", pointed = false),
+    SOUND("Sound", "Sound effect", pointed = false),
+}
+
+/**
  * One step of the edit. The document is the original bitmap plus an ordered list of these.
  * Every coordinate is in source-bitmap pixels, so a later rotate or flip carries earlier
  * annotations and the crop with it. Ops are immutable: an edit replaces an op by id.
@@ -176,8 +189,13 @@ data class TextOp(
     val outline: Boolean = true,
     /** A soft shadow under a bubble. On by default for new bubbles; older ones had none. */
     val shadow: Boolean = false,
+    /** The bubble's look; plain speech for bubbles saved before there was a choice. */
+    val kind: BubbleKind = BubbleKind.SPEECH,
 ) : DrawOp {
     val isBubble get() = tail != null
+
+    /** What the bubble points at, if it draws a point: captions and sounds keep a tail but do not. */
+    val pointer get() = tail?.takeIf { kind.pointed }
 
     override fun moved(d: P) = copy(at = at + d, tail = tail?.plus(d))
     override fun recolored(color: Int) = copy(color = color)

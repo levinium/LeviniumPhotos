@@ -28,22 +28,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.levinium.photos.model.CropMath
 import com.levinium.photos.model.R
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The smallest crop box, as a share of the photo's width or height. */
 private const val SMALLEST = 0.08f
+
+/** Free space round the photo, in dp, where a touch still takes the nearest edge. */
+private const val MARGIN = 32
 
 private val WHOLE = R(0f, 0f, 1f, 1f)
 
@@ -53,7 +56,7 @@ private class CropFit(val w: Float, val h: Float, val scale: Float, val origin: 
 }
 
 /**
- * A crop box over the whole of [photo]: drag a corner to resize it, or inside it to move it.
+ * A crop box over the whole of [photo]: drag an edge or corner to resize it, or inside it to move it.
  * [initial] and the result are fractions of the photo's width and height.
  */
 @Composable
@@ -67,21 +70,24 @@ fun ComicCropBox(
     BackHandler(onBack = onCancel)
     var box by remember(photo) { mutableStateOf(initial ?: WHOLE) }
     val fitNow = remember { arrayOfNulls<CropFit>(1) }
-    val grab = 28.dp
+    val grab = 36.dp
     Column(modifier.fillMaxSize().background(Color.Black)) {
         Text(
-            "Drag the corners to crop this photo, or drag inside the box to move it.",
+            "Drag any edge or corner to crop this photo, or drag inside the box to move it.",
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.statusBarsPadding().padding(16.dp),
         )
-        Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp)) {
+        // The margin round the photo is part of the touch area, so an edge on the photo's border can
+        // be taken from outside it.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 Modifier.fillMaxSize().pointerInput(photo) {
                     cropGestures(grab.toPx(), { fitNow[0] }, { box }, { box = it })
                 },
             ) {
-                val scale = min(size.width / photo.width, size.height / photo.height)
+                val margin = MARGIN.dp.toPx()
+                val scale = min((size.width - 2 * margin) / photo.width, (size.height - 2 * margin) / photo.height)
                 val origin = Offset((size.width - photo.width * scale) / 2, (size.height - photo.height * scale) / 2)
                 val fit = CropFit(photo.width.toFloat(), photo.height.toFloat(), scale, origin)
                 fitNow[0] = fit
@@ -115,22 +121,57 @@ private fun DrawScope.drawBox(fit: CropFit, box: R) {
     drawRect(scrim, Offset(it0.x, tl.y), Size(tl.x - it0.x, br.y - tl.y))
     drawRect(scrim, Offset(br.x, tl.y), Size(it1.x - br.x, br.y - tl.y))
     drawRect(Color.White, tl, Size(br.x - tl.x, br.y - tl.y), style = Stroke(2.dp.toPx()))
-    val r = 10.dp.toPx()
-    listOf(tl, Offset(br.x, tl.y), br, Offset(tl.x, br.y)).forEach {
-        drawCircle(Color.Black.copy(alpha = 0.5f), r + 2.dp.toPx(), it)
-        drawCircle(Color.White, r, it)
+    drawThirds(tl, br)
+    drawGrips(tl, br)
+}
+
+/** Faint lines at the thirds, to line things up by. */
+private fun DrawScope.drawThirds(tl: Offset, br: Offset) {
+    val line = Color.White.copy(alpha = THIRDS_ALPHA)
+    for (i in 1..2) {
+        val x = tl.x + (br.x - tl.x) * i / THIRDS
+        val y = tl.y + (br.y - tl.y) * i / THIRDS
+        drawLine(line, Offset(x, tl.y), Offset(x, br.y), 1.dp.toPx())
+        drawLine(line, Offset(tl.x, y), Offset(br.x, y), 1.dp.toPx())
     }
 }
 
-/** The corners in the order the gestures list them; [MOVE] moves the whole box. */
-private const val TOP_LEFT = 0
-private const val TOP_RIGHT = 1
-private const val BOTTOM_LEFT = 3
-private const val MOVE = 4
+/** Thick brackets at the corners and bars at the middle of each edge: every one can be dragged. */
+private fun DrawScope.drawGrips(tl: Offset, br: Offset) {
+    val w = GRIP_WIDTH.dp.toPx()
+    val arm = min(GRIP_ARM.dp.toPx(), min(br.x - tl.x, br.y - tl.y) / ARM_SHARE)
+    val bar = min(GRIP_BAR.dp.toPx(), min(br.x - tl.x, br.y - tl.y) / BAR_SHARE)
+    val shade = Color.Black.copy(alpha = 0.5f)
+    val cx = (tl.x + br.x) / 2
+    val cy = (tl.y + br.y) / 2
+    val lines = listOf(
+        // Corners: each a horizontal arm and a vertical one.
+        Offset(tl.x, tl.y) to Offset(tl.x + arm, tl.y), Offset(tl.x, tl.y) to Offset(tl.x, tl.y + arm),
+        Offset(br.x, tl.y) to Offset(br.x - arm, tl.y), Offset(br.x, tl.y) to Offset(br.x, tl.y + arm),
+        Offset(br.x, br.y) to Offset(br.x - arm, br.y), Offset(br.x, br.y) to Offset(br.x, br.y - arm),
+        Offset(tl.x, br.y) to Offset(tl.x + arm, br.y), Offset(tl.x, br.y) to Offset(tl.x, br.y - arm),
+        // Edges.
+        Offset(cx - bar, tl.y) to Offset(cx + bar, tl.y), Offset(cx - bar, br.y) to Offset(cx + bar, br.y),
+        Offset(tl.x, cy - bar) to Offset(tl.x, cy + bar), Offset(br.x, cy - bar) to Offset(br.x, cy + bar),
+    )
+    lines.forEach { (a, b) -> drawLine(shade, a, b, w + 2.dp.toPx(), StrokeCap.Round) }
+    lines.forEach { (a, b) -> drawLine(Color.White, a, b, w, StrokeCap.Round) }
+}
+
+private const val THIRDS = 3
+private const val THIRDS_ALPHA = 0.35f
+private const val GRIP_WIDTH = 5
+private const val GRIP_ARM = 26
+private const val GRIP_BAR = 18
+/** On a small box the grips shrink to a third (corners) and a quarter (edges) of its shorter side. */
+private const val ARM_SHARE = 3
+private const val BAR_SHARE = 4
 
 /**
- * Resizes [box] by a corner within [reach] pixels of the touch, or moves it from inside.
- * [fit] says where the photo is on screen.
+ * Moves the edge or corner the touch is near, as the editor's crop does (`CropMath.hit`): an
+ * edge anywhere along its length, a corner where two edges meet, the whole box from inside, and
+ * from outside the box the edges the touch is beyond. The box follows the finger from where it
+ * went down, so it never drifts. [fit] says where the photo is on screen.
  */
 private suspend fun PointerInputScope.cropGestures(
     reach: Float,
@@ -140,42 +181,18 @@ private suspend fun PointerInputScope.cropGestures(
 ) = awaitEachGesture {
     val down = awaitFirstDown()
     val f = fit() ?: return@awaitEachGesture
-    val b = box()
-    val corners = listOf(f.toScreen(b.l, b.t), f.toScreen(b.r, b.t), f.toScreen(b.r, b.b), f.toScreen(b.l, b.b))
-    val near = corners.indices.minBy { hypot(corners[it].x - down.position.x, corners[it].y - down.position.y) }
-    val d = corners[near]
-    val inside = down.position.x in corners[0].x..corners[2].x && down.position.y in corners[0].y..corners[2].y
-    val grab = when {
-        hypot(d.x - down.position.x, d.y - down.position.y) <= reach -> near
-        inside -> MOVE
-        else -> return@awaitEachGesture
-    }
+    val start = box()
+    val tl = f.toScreen(start.l, start.t)
+    val br = f.toScreen(start.r, start.b)
+    val handle = CropMath.hit(R(tl.x, tl.y, br.x, br.y), down.position.x, down.position.y, reach)
     down.consume()
     do {
         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
         if (change != null && change.pressed) {
-            val move = change.positionChange()
             change.consume()
-            setBox(dragged(box(), grab, move.x / (f.w * f.scale), move.y / (f.h * f.scale)))
+            val dx = (change.position.x - down.position.x) / (f.w * f.scale)
+            val dy = (change.position.y - down.position.y) / (f.h * f.scale)
+            setBox(CropMath.drag(start, handle, dx, dy, WHOLE, SMALLEST))
         }
     } while (change != null && change.pressed)
-}
-
-/** [b] with corner [grab] (or the whole box, [MOVE]) moved by [dx], [dy] fractions, kept on the photo. */
-private fun dragged(b: R, grab: Int, dx: Float, dy: Float): R = when (grab) {
-    MOVE -> {
-        val x = dx.coerceIn(-b.l, 1f - b.r)
-        val y = dy.coerceIn(-b.t, 1f - b.b)
-        R(b.l + x, b.t + y, b.r + x, b.b + y)
-    }
-    else -> {
-        val left = grab == TOP_LEFT || grab == BOTTOM_LEFT
-        val top = grab == TOP_LEFT || grab == TOP_RIGHT
-        R(
-            if (left) (b.l + dx).coerceIn(0f, b.r - SMALLEST) else b.l,
-            if (top) (b.t + dy).coerceIn(0f, b.b - SMALLEST) else b.t,
-            if (left) b.r else (b.r + dx).coerceIn(b.l + SMALLEST, 1f),
-            if (top) b.b else (b.b + dy).coerceIn(b.t + SMALLEST, 1f),
-        )
-    }
 }

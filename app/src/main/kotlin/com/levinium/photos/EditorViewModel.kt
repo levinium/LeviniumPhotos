@@ -34,6 +34,7 @@ import com.levinium.photos.io.SessionStore
 import com.levinium.photos.model.AdjustOp
 import com.levinium.photos.model.AdjustParam
 import com.levinium.photos.model.Affine
+import com.levinium.photos.model.BubbleKind
 import com.levinium.photos.model.CropMath
 import com.levinium.photos.model.CropOp
 import com.levinium.photos.model.CropRatio
@@ -151,6 +152,7 @@ data class TextDraft(
     val text: String = "",
     val editingId: Long? = null,
     val bubble: Boolean = false,
+    val kind: BubbleKind = BubbleKind.SPEECH,
 )
 
 /** A short note on what undo or redo just did; [seq] differs for each one, so a repeat shows again. */

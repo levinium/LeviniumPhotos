@@ -26,6 +26,13 @@ class EditStepsTest {
     }
 
     @Test
+    fun bubblesAreNamedByKind() {
+        val bubble = text.copy(tail = P(0f, 40f))
+        assertEquals("Speech bubble", EditSteps.describe(emptyList(), listOf(bubble)))
+        assertEquals("Sound effect", EditSteps.describe(emptyList(), listOf(bubble.copy(kind = BubbleKind.SOUND))))
+    }
+
+    @Test
     fun cropAndStraightenNameTheCauseNotWhatMoved() {
         val crop = CropOp(4, R(0f, 0f, 50f, 50f))
         assertEquals("Crop", EditSteps.describe(listOf(arrow), listOf(arrow, crop)))

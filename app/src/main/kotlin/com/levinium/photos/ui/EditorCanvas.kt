@@ -440,7 +440,7 @@ private suspend fun AwaitPointerEventScope.placeGesture(
     if (vm.tool == Tool.STEP) {
         vm.add(StepOp(vm.newId(), p, vm.nextStep, vm.color, vm.stepRadius, g.inverseLinear()))
     } else {
-        vm.textDraft = TextDraft(p, g.inverseLinear(), bubble = vm.tool == Tool.BUBBLE)
+        vm.textDraft = TextDraft(p, g.inverseLinear(), bubble = vm.tool == Tool.BUBBLE, kind = vm.toolStyle.bubbleKind)
     }
 }
 
@@ -554,7 +554,7 @@ fun hitTest(ops: List<Op>, p: P, tol: Float): Op? = ops.asReversed().firstOrNull
         is ArrowOp -> distToSegment(p, op.from, op.to) <= tol + op.width * 2
         is RegionOp -> distToRect(p, op.rect) <= tol
         is TextOp -> distToRect(Renderer.toTextSpace(op, p), Renderer.textBox(op)) <= tol ||
-            op.tail?.let { hypot(p.x - it.x, p.y - it.y) <= tol + op.size / 2 } == true
+            op.pointer?.let { hypot(p.x - it.x, p.y - it.y) <= tol + op.size / 2 } == true
         is StepOp -> hypot(p.x - op.at.x, p.y - op.at.y) <= op.radius + tol
         else -> false
     }

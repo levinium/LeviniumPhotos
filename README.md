@@ -3,17 +3,20 @@
 # Levinium Photos
 
 **A photo gallery and editor for Android that never goes online: browse and share your photos,
-crop off the status bar, mark things up, hide personal details and faces, and erase what should
-not be there. The text reading, face finding and erasing all run on the phone.**
+crop off the status bar, mark things up, make comics with speech bubbles, hide personal details
+and faces, and erase what should not be there. The text reading, face finding and erasing all
+run on the phone.**
 
 [![download](https://img.shields.io/github/v/release/levinium/LeviniumPhotos?label=download&sort=semver)](https://github.com/levinium/LeviniumPhotos/releases/latest)
 [![downloads](https://img.shields.io/github/downloads/levinium/LeviniumPhotos/total)](https://github.com/levinium/LeviniumPhotos/releases)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![license](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-| Hide details | Blur faces | Erase | Filters |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/find-text-hidden.webp" width="200" alt="A chat with the email, phone number and card number covered by black boxes"> | <img src="docs/screenshots/faces-hidden.webp" width="200" alt="Three drawn people with their faces blurred"> | <img src="docs/screenshots/erase-after.webp" width="200" alt="A balloon photo after one balloon was erased, leaving clean sky"> | <img src="docs/screenshots/filters.webp" width="200" alt="The balloon photo with the Vivid filter applied"> |
+| Make comics | Hide personal details |
+|:---:|:---:|
+| <img src="docs/screenshots/comic.webp" width="400" alt="A three-panel comic of two drawn people and hot-air balloons, with speech, thought, shout and whisper bubbles, a caption and a WHOOSH sound effect"> | <img src="docs/screenshots/find-text-hidden.webp" width="400" alt="A chat with the email, phone number and card number covered by black boxes"> |
+| **Blur faces** | **Erase things** |
+| <img src="docs/screenshots/faces-hidden.webp" width="400" alt="Three drawn people with their faces blurred"> | <img src="docs/screenshots/erase-after.webp" width="400" alt="A balloon photo after one balloon was erased, leaving clean sky"> |
 
 ## Download
 
@@ -33,13 +36,6 @@ installed by hand.
 The app has **no network permission**: Android does not let it send anything anywhere. It needs
 no Google Play Services either, so it runs on de-Googled phones such as GrapheneOS and
 LineageOS.
-
-### Coming from Levinium Photo Editor
-
-This app was called Levinium Photo Editor up to 0.1.1. The new name came with a new app ID, so
-Android installs it next to the old app instead of updating it. Remove the old one once this one
-is installed; your photos and saved copies stay where they are. In Obtainium, remove the old entry
-and add the address below.
 
 ### Updates
 
@@ -97,16 +93,50 @@ its own step, so undo brings the object back.
 
 ## Make a comic
 
-Select 2 to 9 photos in the gallery and tap **Make a comic**. **Auto** reads each photo's shape and
-picks the row, column, grid or big-first arrangement that makes the best-shaped page, with every
-panel keeping its photo's shape. Tap a photo to crop it with a crop box or to a preset shape, pinch
-it to zoom, drag it to reframe or move it earlier or later; the layout is worked out again each time. **Save comic** saves it to
-Pictures/Edited and opens it in the editor for speech bubbles.
+Select 2 to 9 photos in the gallery and tap **Make a comic**.
+
+- **Layout.** **Auto** reads each photo's shape and picks the row, column, grid or big-first
+  arrangement that makes the best-shaped page, with every panel keeping its photo's shape. Or
+  pick **Row**, **Column**, **Grid** or **Big first** yourself, and **Square**, **Tall** or **Wide
+  panels** instead of the photos' own shapes. **Outlines** and **Black background** change the
+  page's look.
+- **Each photo.** Tap a photo to adjust it; the others dim and it gets a ring. Pinch it to zoom,
+  drag it to reframe it, move it **Earlier** or **Later**, or give it a shape of its own.
+- **Crop box.** **Crop** opens the whole photo with a box to drag: any edge or corner, from
+  inside or just outside the photo, or the middle to move it. Thirds lines help line things up.
+- **Save comic** saves the page to Pictures/Edited and opens it in the editor for the words.
+
+<img src="docs/screenshots/comic-layout.webp" width="400" alt="Three photos laid out as a comic page, with the layout and panel shape choices below"> <img src="docs/screenshots/comic-crop.webp" width="400" alt="The crop box over the balloon photo, with grips on every corner and edge and thirds lines">
+
+### Speech bubbles and other lettering
+
+The **Bubble** tool has six kinds. Tap what a bubble should point at and type; the bubble goes
+beside that spot.
+
+| Kind | Looks like |
+|---|---|
+| **Speech** | A rounded box with a point to the speaker. |
+| **Thought** | A cloud with a trail of little circles. |
+| **Shout** | A spiky burst with a sharp point. |
+| **Whisper** | A speech bubble with a dashed outline. |
+| **Caption** | A pale yellow narration box with no point. |
+| **Sound** | Big slanted outlined lettering with no box, such as WHOOSH! or POW! |
+
+Bubbles are white with a soft shadow and black text; the colour goes to the text. **Filled**
+fills the bubble with the colour, and **Outline** and **Shadow** turn each on or off.
+
+<img src="docs/screenshots/bubbles.webp" width="400" alt="The comic in the editor with all six kinds of bubble, and the kind choices under it"> <img src="docs/screenshots/bubble-picked.webp" width="400" alt="The thought bubble picked, with corner handles, a turn handle and a handle on its trail, and its options below">
+
+Tap any bubble to pick it up: drag it to move it, drag a corner to resize it, drag the round
+handle above it to turn it, or drag the dot at the end of its point to aim it. The point stays
+on what it points at while the bubble moves. Its options switch it to another kind, change the
+text, the colour or the look, or delete it.
 
 ## Mark it up
 
-Pen, highlighter, boxes and ellipses, arrows, text, speech bubbles and numbered steps, in eight colours. Every
-mark stays editable until you save: move it, resize it, recolour it, retype it.
+Pen, highlighter, boxes and ellipses, arrows, text, comic bubbles and numbered steps, in eight
+colours. Every mark stays editable until you save: in any of these tools, tap a mark to move,
+resize, turn, recolour or retype it.
 
 <img src="docs/screenshots/markup.webp" width="280" alt="A white arrow and the words Our ride! pointing at a balloon">
 
@@ -158,6 +188,10 @@ filters shown as live thumbnails of your photo, each with a strength slider.
   device's window insets and scaled to the screenshot's resolution.
 - **Rotate and flip** (left, right, horizontal, vertical). The crop and every annotation turn
   with the image.
+- **Comics:** 2 to 9 photos on one page, laid out automatically or as a row, column, grid or
+  big-first page, each photo cropped, zoomed and reframed in its panel.
+- **Comic lettering:** speech, thought, shout and whisper bubbles, captions and sound effects,
+  each movable, resizable and turnable, with its point aimed by a handle.
 - **Annotations:** pen, highlighter, shapes (box, rounded box, ellipse; outlined or filled),
   arrow, text (optionally on a filled background) and numbered step markers, in eight colours
   and three widths.
@@ -206,8 +240,10 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Pen, Highlight, Shape, Arrow:** drag on the image. Shape offers Box, Rounded and
      Ellipse, and Filled.
    - **Text:** tap where the text should start. Turn on **Background** for a filled label.
-   - **Bubble:** tap what the bubble should point at, then type. The bubble goes beside that spot.
-     New bubbles are white with a soft shadow; **Outline**, **Shadow** and **Filled** change that.
+   - **Bubble:** pick Speech, Thought, Shout, Whisper, Caption or Sound, tap what the bubble
+     should point at, then type. The bubble goes beside that spot (a caption or sound goes
+     where you tapped). New bubbles are white with a soft shadow; **Outline**, **Shadow** and
+     **Filled** change that.
    - **Step:** each tap places the next number.
    - **Changing what you added:** in any of these tools, tap a mark to pick it. Drag it to move
      it, drag a corner to resize it, or drag the round handle above it to turn it (it snaps
@@ -279,7 +315,10 @@ named as on the releases page, to `<build dir>/dist`. Each APK's version code is
 | State and actions | `EditorViewModel.kt` |
 | Canvas, gestures, overlays | `ui/EditorCanvas.kt`, `ui/ViewMap.kt` |
 | Top bar, dialogs | `ui/EditorScreen.kt` |
-| Tool bar and tool options | `ui/Tools.kt` |
+| Tool bar and tool options | `ui/Tools.kt`, `ui/BubbleOptions.kt` |
+| Picking, moving, resizing and turning marks | `ui/Selection.kt`, `ui/SelectionDraw.kt`, `model/Turn.kt` (unit tested) |
+| Comic bubble shapes and placement | `render/BubbleShapes.kt`, `render/Bubbles.kt` |
+| Comic layout, panels and crop box | `model/Comic.kt` (unit tested), `ComicViewModel.kt`, `ui/Comic*.kt`, `render/ComicRender.kt` |
 | Text recognition (Tesseract) | `ocr/TextScanner.kt` |
 | Finding personal data in text | `model/TextScan.kt` (unit tested) |
 | Straighten transform | `model/Affine.kt` (unit tested) |

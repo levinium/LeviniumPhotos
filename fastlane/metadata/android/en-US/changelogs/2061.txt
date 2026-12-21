@@ -1,0 +1,2 @@
+- Comic bubbles: speech, thought, shout, whisper, captions and sound effects.
+- The comic crop box takes any edge or corner, even from just outside the photo.

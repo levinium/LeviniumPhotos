@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.levinium.photos.model.BubbleKind
 
 /**
  * How the next mark is drawn, where that differs by tool. Bubbles keep their own colour, black by
@@ -15,6 +16,7 @@ class ToolStyle {
     private var bubble by mutableIntStateOf(Color.BLACK)
     var bubbleOutline by mutableStateOf(false)
     var bubbleShadow by mutableStateOf(true)
+    var bubbleKind by mutableStateOf(BubbleKind.SPEECH)
 
     fun color(tool: Tool): Int = if (tool == Tool.BUBBLE) bubble else mark
 

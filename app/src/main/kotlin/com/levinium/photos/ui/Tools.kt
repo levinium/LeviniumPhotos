@@ -105,6 +105,7 @@ import com.levinium.photos.Tool
 import com.levinium.photos.model.AdjustOp
 import com.levinium.photos.model.AdjustParam
 import com.levinium.photos.model.CropRatio
+import com.levinium.photos.model.BubbleKind
 import com.levinium.photos.model.DrawOp
 import com.levinium.photos.model.Filter
 import com.levinium.photos.model.GeometryOp
@@ -226,6 +227,7 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
             Tool.BLUR -> OptionRow { RegionModeChoice(vm.regionMode) { vm.regionMode = it } }
             else -> {
                 // Colours and width on separate rows, so neither scrolls out of sight on a phone.
+                BubbleKindRow(vm.tool == Tool.BUBBLE, vm.toolStyle.bubbleKind) { vm.toolStyle.bubbleKind = it }
                 OptionRow { ColorChips(vm.color) { vm.color = it } }
                 OptionRow {
                     WidthChoice(vm.widthLevel, vm.sizeLabel) { vm.widthLevel = it }
@@ -234,6 +236,12 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
             }
         }
     }
+}
+
+/** The bubble tool's kinds, on a row of their own above its colours; nothing for other tools. */
+@Composable
+private fun BubbleKindRow(shown: Boolean, kind: BubbleKind, onKind: (BubbleKind) -> Unit) {
+    if (shown) OptionRow { BubbleKindChoice(kind, onKind) }
 }
 
 @Composable
@@ -330,27 +338,6 @@ private fun BackgroundChip(on: Boolean, bubble: Boolean, onChange: (Boolean) -> 
     )
 }
 
-/** Outline and Shadow chips for a speech bubble; [onChange] gets (outline, shadow). */
-@Composable
-private fun BubbleChips(
-    outline: Boolean,
-    shadow: Boolean,
-    onChange: (Boolean, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    FilterChip(
-        selected = outline,
-        onClick = { onChange(!outline, shadow) },
-        label = { Text("Outline") },
-        modifier = Modifier.height(44.dp),
-    )
-    FilterChip(
-        selected = shadow,
-        onClick = { onChange(outline, !shadow) },
-        label = { Text("Shadow") },
-        modifier = Modifier.height(44.dp),
-    )
-}
 
 /** What the Find text panel shows. */
 private class FindTextUi(val scan: ScanState, val kinds: Set<PiiKind>, val foundCount: Int, val pickedCount: Int)
@@ -613,9 +600,13 @@ private fun SelectOptions(op: DrawOp, act: PickActions) {
                     onClick = { act.editText(op) },
                     modifier = Modifier.height(52.dp),
                 ) { Text("Edit text") }
-                BackgroundChip(op.background, op.isBubble) { act.replace(op.copy(background = it)) }
+                if (op.kind != BubbleKind.SOUND || !op.isBubble) {
+                    BackgroundChip(op.background, op.isBubble) { act.replace(op.copy(background = it)) }
+                }
                 if (op.isBubble) {
-                    BubbleChips(op.outline, op.shadow, { o, s -> act.replace(op.copy(outline = o, shadow = s)) })
+                    BubbleChips(op.kind, op.outline, op.shadow, { o, s ->
+                        act.replace(op.copy(outline = o, shadow = s))
+                    })
                 }
             }
             is StepOp -> StepNumber(op) { act.replace(op.copy(number = it)) }
@@ -627,6 +618,7 @@ private fun SelectOptions(op: DrawOp, act: PickActions) {
             else -> Unit
         }
     }
+    if (op is TextOp && op.isBubble) OptionRow { BubbleKindChoice(op.kind, { act.replace(op.copy(kind = it)) }) }
     if (op !is RegionOp) OptionRow { ColorChips(colorOf(op)) { act.replace(op.recolored(it)) } }
 }
 
@@ -754,12 +746,19 @@ private class MarkupSetters(
     val textBackground: (Boolean) -> Unit,
 )
 
-/** A bubble's outline and shadow, and what changes them (outline, shadow). */
-class BubbleLook(val outline: Boolean, val shadow: Boolean, val onChange: (Boolean, Boolean) -> Unit)
+/** A new bubble's kind (chosen on its own row), outline and shadow, and what changes the last two. */
+class BubbleLook(
+    val kind: BubbleKind,
+    val outline: Boolean,
+    val shadow: Boolean,
+    val onChange: (Boolean, Boolean) -> Unit,
+)
 
 private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
     vm.tool, vm.shapeKind, vm.shapeFilled, vm.textBackground, vm.nextStep,
-    BubbleLook(vm.toolStyle.bubbleOutline, vm.toolStyle.bubbleShadow) { outline, shadow ->
+    BubbleLook(
+        vm.toolStyle.bubbleKind, vm.toolStyle.bubbleOutline, vm.toolStyle.bubbleShadow,
+    ) { outline, shadow ->
         vm.toolStyle.bubbleOutline = outline
         vm.toolStyle.bubbleShadow = shadow
     },
@@ -776,8 +775,8 @@ private fun MarkupExtraChoices(p: MarkupExtras) {
         Tool.RECT -> ShapeChoice(p.shape, p.filled, p.set.shape, p.set.filled)
         Tool.TEXT -> BackgroundChip(p.textBackground, false, p.set.textBackground)
         Tool.BUBBLE -> {
-            BackgroundChip(p.textBackground, true, p.set.textBackground)
-            BubbleChips(p.bubble.outline, p.bubble.shadow, p.bubble.onChange)
+            if (p.bubble.kind != BubbleKind.SOUND) BackgroundChip(p.textBackground, true, p.set.textBackground)
+            BubbleChips(p.bubble.kind, p.bubble.outline, p.bubble.shadow, p.bubble.onChange)
         }
         Tool.STEP -> Text("Tap to place ${p.nextStep}", style = MaterialTheme.typography.bodyMedium)
         else -> Unit

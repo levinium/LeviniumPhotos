@@ -3,6 +3,7 @@ package com.levinium.photos.render
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -12,6 +13,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import com.levinium.photos.model.AdjustOp
 import com.levinium.photos.model.ArrowOp
+import com.levinium.photos.model.BubbleKind
 import com.levinium.photos.model.DrawOp
 import com.levinium.photos.model.EraseOp
 import com.levinium.photos.model.Geometry
@@ -50,8 +52,7 @@ private const val BLUR_PASSES = 3
 private const val TEXT_SHADOW_RADIUS = 0.08f
 private const val LINE_SPACING = 1.2f
 private const val TEXT_PAD = 0.3f
-/** Speech bubble: padding round the text, corner radius and outline width, times the text size. */
-private const val BUBBLE_PAD = 0.6f
+/** Speech bubble: corner radius and outline width, times the text size. */
 private const val BUBBLE_RADIUS = 0.7f
 private const val BUBBLE_LINE = 0.09f
 /** The corner radius at most, times the box's shorter side. */
@@ -70,6 +71,14 @@ private const val BUBBLE_SHADOW_COLOR = 0x5A000000
 
 /** Paler text colours than this would vanish on a white bubble, so they fall back to black. */
 private const val PLAIN_TEXT_MAX_LUMINANCE = 0.8f
+/** A whisper's dashes, a sound's slant and its outline, times the text size. */
+private const val WHISPER_DASH = 0.35f
+private const val WHISPER_GAP = 0.25f
+private const val SOUND_SLANT = -0.2f
+private const val SOUND_LINE = 0.25f
+private const val SOUND_SCALE = 1.8f
+/** A caption box is pale yellow unless filled with the colour, as narration is in comics. */
+private const val CAPTION_FILL = 0xFFFFF3B0.toInt()
 private const val CORNER_FRACTION = 0.18f
 private const val STEP_RING = 0.1f
 private const val STEP_DIGIT_ONE = 1.1f
@@ -287,12 +296,20 @@ object Renderer {
         canvas.drawPath(path, paint)
     }
 
+    /** The letters' size: a sound effect's are bigger than the text size, as comic lettering is. */
+    private fun lettering(op: TextOp) =
+        if (op.isBubble && op.kind == BubbleKind.SOUND) op.size * SOUND_SCALE else op.size
+
     fun textPaint(op: TextOp) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = op.size
+        textSize = lettering(op)
         isFakeBoldText = true
-        if (op.isBubble) {
+        if (op.isBubble && op.kind == BubbleKind.SOUND) {
+            color = op.color
+            textSkewX = SOUND_SLANT
+        } else if (op.isBubble) {
             // In a plain white bubble the colour goes to the text, so choosing one always shows.
-            val plain = !op.background && !op.outline && luminance(op.color) < PLAIN_TEXT_MAX_LUMINANCE
+            val lined = op.outline || op.kind == BubbleKind.WHISPER
+            val plain = !op.background && !lined && luminance(op.color) < PLAIN_TEXT_MAX_LUMINANCE
             color = if (plain) op.color else contrast(bubbleFill(op))
         } else if (op.background) {
             color = contrast(op.color)
@@ -308,21 +325,25 @@ object Renderer {
         val paint = textPaint(op)
         val lines = op.text.split('\n')
         val w = lines.maxOf { paint.measureText(it) }
-        val box = R(0f, 0f, w, op.size * LINE_SPACING * lines.size)
+        val box = R(0f, 0f, w, lettering(op) * LINE_SPACING * lines.size)
         return when {
-            op.isBubble -> box.inflate(op.size * BUBBLE_PAD)
+            op.isBubble -> BubbleShapes.box(op.kind, box, op.size)
             op.background -> box.inflate(op.size * TEXT_PAD)
             else -> box
         }
     }
 
-    /** The bubble's colour: white unless it is filled with the op's colour. */
-    private fun bubbleFill(op: TextOp) = if (op.background) op.color else Color.WHITE
+    /** The bubble's colour: white (a caption pale yellow) unless it is filled with the op's colour. */
+    private fun bubbleFill(op: TextOp) = when {
+        op.background -> op.color
+        op.kind == BubbleKind.CAPTION -> CAPTION_FILL
+        else -> Color.WHITE
+    }
 
     /** The source-pixel bounds of a text op, a speech bubble's point included. */
     fun textBounds(op: TextOp): R {
         val r = bodyBounds(op)
-        val tail = op.tail ?: return r
+        val tail = op.pointer ?: return r
         return R(min(r.l, tail.x), min(r.t, tail.y), max(r.r, tail.x), max(r.b, tail.y))
     }
 
@@ -347,11 +368,21 @@ object Renderer {
      * A speech bubble's outline in text space: the rounded box, joined by a slim point to the tail.
      * The point leaves the side facing the tail, near the middle, as in Snipium.
      */
-    private fun bubblePath(op: TextOp, box: R): Path {
+    private fun bubblePath(op: TextOp, box: R): Path? {
+        val tip = op.pointer?.let { toTextSpace(op, it) }
+        return when (op.kind) {
+            BubbleKind.SPEECH, BubbleKind.WHISPER -> speechPath(op, box, tip)
+            BubbleKind.THOUGHT -> BubbleShapes.cloud(box, tip, op.size)
+            BubbleKind.SHOUT -> BubbleShapes.burst(box, tip, op.size)
+            BubbleKind.CAPTION -> BubbleShapes.caption(box, op.size)
+            BubbleKind.SOUND -> null
+        }
+    }
+
+    private fun speechPath(op: TextOp, box: R, tip: P?): Path {
         val radius = min(op.size * BUBBLE_RADIUS, min(box.width, box.height) * BUBBLE_ROUND_MAX)
         val body = Path().apply { addRoundRect(box.l, box.t, box.r, box.b, radius, radius, Path.Direction.CW) }
-        val tip = op.tail?.let { toTextSpace(op, it) } ?: return body
-        if (box.contains(tip)) return body
+        if (tip == null || box.contains(tip)) return body
         val cx = (box.l + box.r) / 2
         val cy = (box.t + box.b) / 2
         val dx = tip.x - cx
@@ -387,19 +418,11 @@ object Renderer {
         val paint = textPaint(op)
         canvas.save()
         canvas.concat(textMatrix(op))
-        if (op.isBubble) {
-            val path = bubblePath(op, textBox(op))
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = bubbleFill(op)
-                // A soft shadow lifts the bubble off a busy photo.
-                if (op.shadow) {
-                    setShadowLayer(op.size * BUBBLE_SHADOW, 0f, op.size * BUBBLE_SHADOW / 2, BUBBLE_SHADOW_COLOR)
-                }
-            }
-            canvas.drawPath(path, fill)
-            if (!op.background && op.outline) {
-                canvas.drawPath(path, strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)))
-            }
+        val path = if (op.isBubble) bubblePath(op, textBox(op)) else null
+        if (op.isBubble && op.kind == BubbleKind.SOUND) {
+            drawSoundLine(canvas, op, paint)
+        } else if (path != null) {
+            drawBubble(canvas, op, path)
         } else if (op.background) {
             val box = textBox(op)
             val corner = op.size * TEXT_PAD
@@ -409,9 +432,46 @@ object Renderer {
         var y = -paint.ascent()
         for (line in op.text.split('\n')) {
             canvas.drawText(line, 0f, y, paint)
-            y += op.size * LINE_SPACING
+            y += lettering(op) * LINE_SPACING
         }
         canvas.restore()
+    }
+
+    /** A bubble's body: filled, with its shadow, and outlined (dashed for a whisper). */
+    private fun drawBubble(canvas: Canvas, op: TextOp, path: Path) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bubbleFill(op)
+            // A soft shadow lifts the bubble off a busy photo.
+            if (op.shadow) {
+                setShadowLayer(op.size * BUBBLE_SHADOW, 0f, op.size * BUBBLE_SHADOW / 2, BUBBLE_SHADOW_COLOR)
+            }
+        }
+        canvas.drawPath(path, fill)
+        if (!op.background && op.kind == BubbleKind.WHISPER) {
+            val dash = floatArrayOf(op.size * WHISPER_DASH, op.size * WHISPER_GAP)
+            val line = strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)).apply {
+                pathEffect = DashPathEffect(dash, 0f)
+            }
+            canvas.drawPath(path, line)
+        } else if (!op.background && op.outline) {
+            canvas.drawPath(path, strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)))
+        }
+    }
+
+    /** A sound effect's lettering is outlined in the contrasting colour, with the shadow under it. */
+    private fun drawSoundLine(canvas: Canvas, op: TextOp, fill: Paint) {
+        val line = Paint(fill).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = op.size * SOUND_LINE
+            strokeJoin = Paint.Join.ROUND
+            color = contrast(op.color)
+            if (op.shadow) setShadowLayer(op.size * BUBBLE_SHADOW, 0f, op.size * BUBBLE_SHADOW / 2, BUBBLE_SHADOW_COLOR)
+        }
+        var y = -fill.ascent()
+        for (text in op.text.split('\n')) {
+            canvas.drawText(text, 0f, y, line)
+            y += lettering(op) * LINE_SPACING
+        }
     }
 
     private fun luminance(c: Int) =

@@ -76,7 +76,7 @@ fun DrawScope.drawSelection(view: SourceView, op: DrawOp) {
     }
     when (op) {
         is ArrowOp -> listOf(op.from, op.to).forEach { drawHandle(view.screen(it), r) }
-        is TextOp -> op.tail?.let { drawHandle(view.screen(it), r) }
+        is TextOp -> op.pointer?.let { drawHandle(view.screen(it), r) }
         else -> Unit
     }
 }

@@ -96,6 +96,13 @@ facts that a new session on any computer needs on top of it.
   Shadow and Filled are chips. `outline` defaults true and `shadow` false in `TextOp` so bubbles saved
   by 0.2.4 still draw as they did. New bubbles are placed beside the tapped
   spot by `placeBubble`, flipped to stay inside the image.
+- **Bubble kinds are `BubbleKind` on `TextOp`** (stored by name; old bubbles read as `SPEECH`).
+  Shapes other than speech are in `render/BubbleShapes.kt`. Captions and sounds keep a `tail` but
+  draw no point: use `TextOp.pointer`, never `tail`, for anything drawn or grabbed. A sound's
+  letters are `SOUND_SCALE` times the text size (`Renderer.lettering`).
+- **The comic crop box uses `CropMath.hit`/`drag`** like the editor's crop, in fractions of the
+  photo, and its touch area includes the `MARGIN` round the photo so edges on the border can be
+  taken from outside.
 - **Every markup tool picks marks up; there is no Select tool** (`ui/Selection.kt`, maths in
   `model/Turn.kt`, unit tested). A tap on a mark picks it; its options replace the tool's. Text,
   bubble and step tools place only when nothing is picked, so the first tap away drops the pick.

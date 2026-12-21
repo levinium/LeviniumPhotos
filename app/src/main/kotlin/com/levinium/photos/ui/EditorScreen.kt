@@ -305,14 +305,14 @@ private fun TextDialog(vm: EditorViewModel, initial: String) {
 /** "Add text", "Edit speech bubble" and so on; the button says "Update" for "Edit". */
 private fun textDialogTitle(draft: TextDraft?): String {
     val verb = if (draft?.editingId != null) "Edit" else "Add"
-    return if (draft?.bubble == true) "$verb speech bubble" else "$verb text"
+    return if (draft?.bubble == true) "$verb ${draft.kind.noun.lowercase()}" else "$verb text"
 }
 
-/** A new speech bubble from [draft], pointing at its spot, with [text] in the current style. */
+/** A new bubble from [draft], pointing at its spot, with [text] in the current style. */
 private fun newBubble(vm: EditorViewModel, draft: TextDraft, text: String): TextOp {
     val bmp = vm.image?.bitmap
     val style = TextOp(0, draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground)
-        .copy(outline = vm.toolStyle.bubbleOutline, shadow = vm.toolStyle.bubbleShadow)
+        .copy(outline = vm.toolStyle.bubbleOutline, shadow = vm.toolStyle.bubbleShadow, kind = draft.kind)
     val w = bmp?.width?.toFloat() ?: Float.MAX_VALUE
     val h = bmp?.height?.toFloat() ?: Float.MAX_VALUE
     return placeBubble(vm.newId(), draft.at, text, style, w, h)

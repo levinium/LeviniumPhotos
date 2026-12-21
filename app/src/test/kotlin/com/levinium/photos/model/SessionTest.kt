@@ -93,6 +93,16 @@ class SessionTest {
     }
 
     @Test
+    fun bubbleKindsRoundTripAndOlderBubblesAreSpeech() {
+        val shout = TextOp(30, P(5f, 5f), "WAVE!", -1, 20f, tail = P(10f, 90f), kind = BubbleKind.SHOUT)
+        val json = Session.of("u", 31, "BUBBLE", History(listOf(shout)), emptyList()).encode()
+        assertTrue(json, json.contains("\"kind\":\"SHOUT\""))
+        assertEquals(listOf(shout), Session.decode(json)!!.history.current)
+        val old = json.replace(",\"kind\":\"SHOUT\"", "")
+        assertEquals(BubbleKind.SPEECH, (Session.decode(old)!!.history.current.single() as TextOp).kind)
+    }
+
+    @Test
     fun unreadableSessionsAreIgnored() {
         assertNull(Session.decode("not json"))
         assertNull(Session.decode(""))
