@@ -16,7 +16,7 @@ run on the phone.**
 |:---:|:---:|
 | <img src="docs/screenshots/comic.webp" width="400" alt="A three-panel comic of two drawn people and hot-air balloons, with speech, thought, shout and whisper bubbles, a caption and a WHOOSH sound effect"> | <img src="docs/screenshots/find-text-hidden.webp" width="400" alt="A chat with the email, phone number and card number covered by black boxes"> |
 | **Blur faces** | **Erase things** |
-| <img src="docs/screenshots/faces-hidden.webp" width="400" alt="Three drawn people with their faces blurred"> | <img src="docs/screenshots/erase-after.webp" width="400" alt="A balloon photo after one balloon was erased, leaving clean sky"> |
+| <img src="docs/screenshots/faces-hidden.webp" width="400" alt="Three drawn people with their faces blurred"> | <img src="docs/screenshots/erase-compare.webp" width="400" alt="Before: a red brush stroke painted over a blue balloon. After: the same photo with that balloon gone and clean sky where it was, marked by a dashed ring"> |
 
 ## Download
 
@@ -110,8 +110,8 @@ Select 2 to 9 photos in the gallery and tap **Make a comic**.
 
 ### Speech bubbles and other lettering
 
-The **Bubble** tool has six kinds. Tap what a bubble should point at and type; the bubble goes
-beside that spot.
+The **Bubble** tool has six kinds, each shown on its button as a small drawing of itself. Tap
+what a bubble should point at and type; the bubble goes beside that spot.
 
 | Kind | Looks like |
 |---|---|
@@ -125,7 +125,7 @@ beside that spot.
 Bubbles are white with a soft shadow and black text; the colour goes to the text. **Filled**
 fills the bubble with the colour, and **Outline** and **Shadow** turn each on or off.
 
-<img src="docs/screenshots/bubbles.webp" width="400" alt="The comic in the editor with all six kinds of bubble, and the kind choices under it"> <img src="docs/screenshots/bubble-picked.webp" width="400" alt="The thought bubble picked, with corner handles, a turn handle and a handle on its trail, and its options below">
+<img src="docs/screenshots/bubbles.webp" width="400" alt="The comic in the editor with all six kinds of bubble, and buttons under it that each draw their kind of bubble"> <img src="docs/screenshots/bubble-picked.webp" width="400" alt="A thought bubble over a balloon photo, picked, with corner handles, a turn handle and a handle on its trail, and its options below">
 
 Tap any bubble to pick it up: drag it to move it, drag a corner to resize it, drag the round
 handle above it to turn it, or drag the dot at the end of its point to aim it. The point stays
@@ -240,7 +240,8 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Pen, Highlight, Shape, Arrow:** drag on the image. Shape offers Box, Rounded and
      Ellipse, and Filled.
    - **Text:** tap where the text should start. Turn on **Background** for a filled label.
-   - **Bubble:** pick Speech, Thought, Shout, Whisper, Caption or Sound, tap what the bubble
+   - **Bubble:** pick Speech, Thought, Shout, Whisper, Caption or Sound (each button draws its
+     kind), tap what the bubble
      should point at, then type. The bubble goes beside that spot (a caption or sound goes
      where you tapped). New bubbles are white with a soft shadow; **Outline**, **Shadow** and
      **Filled** change that.

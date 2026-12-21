@@ -99,7 +99,8 @@ facts that a new session on any computer needs on top of it.
 - **Bubble kinds are `BubbleKind` on `TextOp`** (stored by name; old bubbles read as `SPEECH`).
   Shapes other than speech are in `render/BubbleShapes.kt`. Captions and sounds keep a `tail` but
   draw no point: use `TextOp.pointer`, never `tail`, for anything drawn or grabbed. A sound's
-  letters are `SOUND_SCALE` times the text size (`Renderer.lettering`).
+  letters are `SOUND_SCALE` times the text size (`Renderer.lettering`). The kind buttons
+  (`ui/BubbleOptions.kt`) are drawn by `Renderer.drawOp`, so a change to a shape shows there too.
 - **The comic crop box uses `CropMath.hit`/`drag`** like the editor's crop, in fractions of the
   photo, and its touch area includes the `MARGIN` round the photo so edges on the border can be
   taken from outside.
