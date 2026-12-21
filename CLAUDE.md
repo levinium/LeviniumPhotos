@@ -116,6 +116,13 @@ facts that a new session on any computer needs on top of it.
   one, opens a bar above the keyboard in place of the tools, and the mark is drawn on the photo
   as live ops (a new one under `PREVIEW_ID`, with a `|` where the cursor is) until Add/Done, a
   tap on the photo or Back keeps it, or Cancel drops it. There is no text dialog.
+- **Option buttons are tiles** (`ui/ActionTile.kt`): an icon over a short label, 56 dp high.
+  `ActionTile` acts, `ToggleTile` is on or off, `ChoiceTile` is one of a set. Use them, not
+  text-only chips or wide buttons, for anything in the tool options.
+- **Text's Auto colour** (`ToolStyle.textAuto`, `render/Legible.kt`, unit tested) samples the
+  photo under the text and judges black and white by WCAG contrast against the least kind 10% of
+  it; below 4.5:1 it also sets `TextOp.outlineLetters`. Picking a palette colour turns Auto off.
+  `outlineLetters` is a field of its own because `outline` was stored as true on old plain text.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
   fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly

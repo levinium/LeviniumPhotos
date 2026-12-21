@@ -14,9 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BorderOuter
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -116,17 +117,7 @@ fun BubbleChips(
     modifier: Modifier = Modifier,
 ) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     if (kind != BubbleKind.WHISPER && kind != BubbleKind.SOUND) {
-        FilterChip(
-            selected = outline,
-            onClick = { onChange(!outline, shadow) },
-            label = { Text("Outline") },
-            modifier = Modifier.height(44.dp),
-        )
+        ToggleTile(Icons.Outlined.BorderOuter, "Outline", outline, { onChange(it, shadow) })
     }
-    FilterChip(
-        selected = shadow,
-        onClick = { onChange(outline, !shadow) },
-        label = { Text("Shadow") },
-        modifier = Modifier.height(44.dp),
-    )
+    ToggleTile(Icons.Outlined.FilterNone, "Shadow", shadow, { onChange(outline, it) })
 }

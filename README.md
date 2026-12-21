@@ -140,7 +140,12 @@ Pen, highlighter, boxes and ellipses, arrows, text, comic bubbles and numbered s
 colours. Every mark stays editable until you save: in any of these tools, tap a mark to move,
 resize, turn, recolour or retype it.
 
-<img src="docs/screenshots/markup.webp" width="280" alt="A white arrow and the words Our ride! pointing at a balloon">
+Text starts on **Auto**: it comes out black or white, whichever reads over the part of the photo
+it sits on, and where neither reads well on its own (a mid-blue sky, or text across light and
+dark), its letters get an outline in the other one. Pick a colour to choose your own; **Outline**
+turns the outline on or off.
+
+<img src="docs/screenshots/markup.webp" width="280" alt="A white arrow and the words Our ride! pointing at a balloon"> <img src="docs/screenshots/text-auto.webp" width="280" alt="Text placed on Auto: black with a white outline on blue sky, black on pale hills, white on a dark forest, outlined where it crosses a balloon">
 
 ## Adjust and filter
 
@@ -242,7 +247,8 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Pen, Highlight, Shape, Arrow:** drag on the image. Shape offers Box, Rounded and
      Ellipse, and Filled.
    - **Text:** tap where the text should start and type; the words appear on the photo as you
-     type. Turn on **Background** for a filled label.
+     type. **Auto** (the first colour) picks black or white to read over the photo, outlined if
+     needed. Turn on **Background** for a filled label or **Outline** for outlined letters.
    - **Bubble:** pick Speech, Thought, Shout, Whisper, Caption or Sound (each button draws its
      kind), tap what the bubble
      should point at, then type into it. The bubble goes beside that spot (a caption or sound goes
@@ -319,7 +325,7 @@ named as on the releases page, to `<build dir>/dist`. Each APK's version code is
 | State and actions | `EditorViewModel.kt` |
 | Canvas, gestures, overlays | `ui/EditorCanvas.kt`, `ui/ViewMap.kt` |
 | Top bar, dialogs | `ui/EditorScreen.kt` |
-| Tool bar and tool options | `ui/Tools.kt`, `ui/BubbleOptions.kt` |
+| Tool bar and tool options | `ui/Tools.kt`, `ui/BubbleOptions.kt`, `ui/ActionTile.kt` |
 | Picking, moving, resizing and turning marks | `ui/Selection.kt`, `ui/SelectionDraw.kt`, `model/Turn.kt` (unit tested) |
 | Comic bubble shapes and placement | `render/BubbleShapes.kt`, `render/Bubbles.kt` |
 | Comic layout, panels and crop box | `model/Comic.kt` (unit tested), `ComicViewModel.kt`, `ui/Comic*.kt`, `render/ComicRender.kt` |

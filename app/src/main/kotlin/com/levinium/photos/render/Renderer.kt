@@ -52,6 +52,8 @@ private const val BLUR_PASSES = 3
 private const val TEXT_SHADOW_RADIUS = 0.08f
 private const val LINE_SPACING = 1.2f
 private const val TEXT_PAD = 0.3f
+/** Outlined plain text: the outline's width, times the text size. */
+private const val TEXT_LINE = 0.14f
 /** Speech bubble: corner radius and outline width, times the text size. */
 private const val BUBBLE_RADIUS = 0.7f
 private const val BUBBLE_LINE = 0.09f
@@ -313,6 +315,9 @@ object Renderer {
             color = if (plain) op.color else contrast(bubbleFill(op))
         } else if (op.background) {
             color = contrast(op.color)
+        } else if (op.outlineLetters) {
+            // The outline (drawLetterLine) does what the glow would.
+            color = op.color
         } else {
             color = op.color
             val shadow = if (luminance(op.color) > 0.5f) Color.argb(200, 0, 0, 0) else Color.argb(200, 255, 255, 255)
@@ -329,6 +334,7 @@ object Renderer {
         return when {
             op.isBubble -> BubbleShapes.box(op.kind, box, op.size)
             op.background -> box.inflate(op.size * TEXT_PAD)
+            op.outlineLetters -> box.inflate(op.size * TEXT_LINE / 2)
             else -> box
         }
     }
@@ -420,7 +426,9 @@ object Renderer {
         canvas.concat(textMatrix(op))
         val path = if (op.isBubble) bubblePath(op, textBox(op)) else null
         if (op.isBubble && op.kind == BubbleKind.SOUND) {
-            drawSoundLine(canvas, op, paint)
+            drawLetterLine(canvas, op, paint, op.size * SOUND_LINE)
+        } else if (!op.isBubble && !op.background && op.outlineLetters) {
+            drawLetterLine(canvas, op, paint, op.size * TEXT_LINE)
         } else if (path != null) {
             drawBubble(canvas, op, path)
         } else if (op.background) {
@@ -458,11 +466,14 @@ object Renderer {
         }
     }
 
-    /** A sound effect's lettering is outlined in the contrasting colour, with the shadow under it. */
-    private fun drawSoundLine(canvas: Canvas, op: TextOp, fill: Paint) {
+    /**
+     * Outlines the letters [width] wide in the colour that stands out from theirs, drawn under them:
+     * a sound effect's lettering (with its shadow), or outlined plain text.
+     */
+    private fun drawLetterLine(canvas: Canvas, op: TextOp, fill: Paint, width: Float) {
         val line = Paint(fill).apply {
             style = Paint.Style.STROKE
-            strokeWidth = op.size * SOUND_LINE
+            strokeWidth = width
             strokeJoin = Paint.Join.ROUND
             color = contrast(op.color)
             if (op.shadow) setShadowLayer(op.size * BUBBLE_SHADOW, 0f, op.size * BUBBLE_SHADOW / 2, BUBBLE_SHADOW_COLOR)

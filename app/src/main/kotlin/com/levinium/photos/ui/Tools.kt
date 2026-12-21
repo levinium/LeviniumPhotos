@@ -1,5 +1,15 @@
 package com.levinium.photos.ui
 
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.RoundedCorner
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.FormatColorFill
+import androidx.compose.material.icons.outlined.BorderOuter
+import androidx.compose.material.icons.outlined.Contrast
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -54,7 +64,6 @@ import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -228,7 +237,12 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
             else -> {
                 // Colours and width on separate rows, so neither scrolls out of sight on a phone.
                 BubbleKindRow(vm.tool == Tool.BUBBLE, vm.toolStyle.bubbleKind) { vm.toolStyle.bubbleKind = it }
-                OptionRow { ColorChips(vm.color) { vm.color = it } }
+                MarkupColors(
+                    vm.color,
+                    auto = textAutoOf(vm),
+                    onAuto = { vm.toolStyle.textAuto = true },
+                    onPick = { vm.color = it },
+                )
                 OptionRow {
                     WidthChoice(vm.widthLevel, vm.sizeLabel) { vm.widthLevel = it }
                     MarkupExtraChoices(markupExtras(vm))
@@ -312,30 +326,44 @@ private fun EdgeHint(background: Color, forward: Boolean, onClick: () -> Unit, m
 @Composable
 private fun ShapeChoice(shape: ShapeKind, filled: Boolean, onShape: (ShapeKind) -> Unit, onFill: (Boolean) -> Unit) {
     ShapeKind.entries.forEach { k ->
-        FilterChip(
-            selected = shape == k,
-            onClick = { onShape(k) },
-            label = { Text(k.label) },
-            modifier = Modifier.height(44.dp),
-        )
+        val icon = when (k) {
+            ShapeKind.RECT -> Icons.Outlined.CropSquare
+            ShapeKind.ROUNDED -> Icons.Outlined.RoundedCorner
+            ShapeKind.ELLIPSE -> Icons.Outlined.Circle
+        }
+        ChoiceTile(icon, k.label, shape == k, { onShape(k) })
     }
-    FilterChip(
-        selected = filled,
-        onClick = { onFill(!filled) },
-        label = { Text("Filled") },
-        modifier = Modifier.height(44.dp),
-    )
+    ToggleTile(Icons.Outlined.FormatColorFill, "Filled", filled, onFill)
+}
+
+/** Plain text's letters outlined in black or white, so they read over a busy photo. */
+@Composable
+private fun LetterOutlineTile(on: Boolean, onChange: (Boolean) -> Unit) =
+    ToggleTile(Icons.Outlined.BorderOuter, "Outline", on, onChange)
+
+/** The Auto colour: a half-dark, half-light circle and its name. */
+@Composable
+private fun AutoSwatch(on: Boolean, onPick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .border(if (on) 4.dp else 1.dp, if (on) colors.primary else Color.Gray, CircleShape)
+            .clickable(onClick = onPick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Outlined.Contrast, contentDescription = null, modifier = Modifier.size(22.dp))
+        Text("Auto", style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 @Composable
 private fun BackgroundChip(on: Boolean, bubble: Boolean, onChange: (Boolean) -> Unit) {
-    FilterChip(
-        selected = on,
-        onClick = { onChange(!on) },
-        // A bubble always has a background: the choice is white or the colour.
-        label = { Text(if (bubble) "Filled" else "Background") },
-        modifier = Modifier.height(44.dp),
-    )
+    // A bubble always has a background: the choice is white or the colour.
+    ToggleTile(Icons.Outlined.FormatColorFill, if (bubble) "Filled" else "Background", on, onChange)
 }
 
 
@@ -573,15 +601,14 @@ private fun CropRatioChoice(ratio: CropRatio, onPick: (CropRatio, Boolean) -> Un
 
 @Composable
 private fun RotateOptions(vm: EditorViewModel) {
-    BigIconButton(Icons.AutoMirrored.Filled.RotateLeft, "Left") { vm.rotate(clockwise = false) }
-    BigIconButton(Icons.AutoMirrored.Filled.RotateRight, "Right") { vm.rotate(clockwise = true) }
-    BigIconButton(Icons.Filled.Flip, "Flip H") { vm.flip(horizontal = true) }
-    BigIconButton(Icons.Filled.Flip, "Flip V", rotation = 90f) { vm.flip(horizontal = false) }
-    OutlinedButton(
-        onClick = vm::resetOrientation,
+    ActionTile(Icons.AutoMirrored.Filled.RotateLeft, "Left", { vm.rotate(clockwise = false) })
+    ActionTile(Icons.AutoMirrored.Filled.RotateRight, "Right", { vm.rotate(clockwise = true) })
+    ActionTile(Icons.Filled.Flip, "Flip H", { vm.flip(horizontal = true) })
+    ActionTile(Icons.Filled.Flip, "Flip V", { vm.flip(horizontal = false) }, iconRotation = 90f)
+    ActionTile(
+        Icons.Outlined.RestartAlt, "Reset", vm::resetOrientation,
         enabled = vm.ops.any { it is GeometryOp },
-        modifier = Modifier.height(52.dp),
-    ) { Text("Reset") }
+    )
 }
 
 /**
@@ -591,24 +618,11 @@ private fun RotateOptions(vm: EditorViewModel) {
 @Composable
 private fun SelectOptions(op: DrawOp, act: PickActions) {
     OptionRow {
-        BigIconButton(Icons.Filled.Check, "Deselect", onClick = act.deselect)
-        BigIconButton(Icons.Filled.Delete, "Delete") { act.delete(op.id) }
+        ActionTile(Icons.Outlined.Deselect, "Deselect", act.deselect)
+        ActionTile(Icons.Outlined.Delete, "Delete", { act.delete(op.id) })
         when (op) {
             is RegionOp -> RegionModeChoice(op.mode) { act.replace(op.copy(mode = it)) }
-            is TextOp -> {
-                FilledTonalButton(
-                    onClick = { act.editText(op) },
-                    modifier = Modifier.height(52.dp),
-                ) { Text("Edit text") }
-                if (op.kind != BubbleKind.SOUND || !op.isBubble) {
-                    BackgroundChip(op.background, op.isBubble) { act.replace(op.copy(background = it)) }
-                }
-                if (op.isBubble) {
-                    BubbleChips(op.kind, op.outline, op.shadow, { o, s ->
-                        act.replace(op.copy(outline = o, shadow = s))
-                    })
-                }
-            }
+            is TextOp -> TextPickOptions(op, act)
             is StepOp -> StepNumber(op) { act.replace(op.copy(number = it)) }
             is RectOp -> ShapeChoice(
                 op.shape, op.filled,
@@ -619,8 +633,41 @@ private fun SelectOptions(op: DrawOp, act: PickActions) {
         }
     }
     if (op is TextOp && op.isBubble) OptionRow { BubbleKindChoice(op.kind, { act.replace(op.copy(kind = it)) }) }
-    if (op !is RegionOp) OptionRow { ColorChips(colorOf(op)) { act.replace(op.recolored(it)) } }
+    if (op is TextOp && !op.isBubble) {
+        // Auto here sets the colour once, from what is under the text now.
+        OptionRow {
+            ColorChips(op.color, auto = false, onAuto = { act.replace(act.legible(op)) }) {
+                act.replace(op.recolored(it))
+            }
+        }
+    } else if (op !is RegionOp) {
+        OptionRow { ColorChips(colorOf(op)) { act.replace(op.recolored(it)) } }
+    }
 }
+
+/** A picked text or bubble's own options, after Deselect and Delete. */
+@Composable
+private fun TextPickOptions(op: TextOp, act: PickActions) {
+    ActionTile(Icons.Outlined.Edit, "Edit text", { act.editText(op) })
+    if (op.kind != BubbleKind.SOUND || !op.isBubble) {
+        BackgroundChip(op.background, op.isBubble) { act.replace(op.copy(background = it)) }
+    }
+    if (op.isBubble) {
+        BubbleChips(op.kind, op.outline, op.shadow, { o, s ->
+            act.replace(op.copy(outline = o, shadow = s))
+        })
+    } else if (!op.background) {
+        LetterOutlineTile(op.outlineLetters) { act.replace(op.copy(outlineLetters = it)) }
+    }
+}
+
+/** Whether the Text tool is on Auto; null for other tools, which have no Auto. */
+private fun textAutoOf(vm: EditorViewModel) = if (vm.tool == Tool.TEXT) vm.toolStyle.textAuto else null
+
+/** A drawing tool's colours; the Text tool's start with Auto ([auto] not null). */
+@Composable
+private fun MarkupColors(color: Int, auto: Boolean?, onAuto: () -> Unit, onPick: (Int) -> Unit) =
+    OptionRow { ColorChips(color, auto, onAuto, onPick) }
 
 /** What the picked mark's options do. */
 private class PickActions(
@@ -628,6 +675,7 @@ private class PickActions(
     val delete: (Long) -> Unit,
     val replace: (DrawOp) -> Unit,
     val editText: (TextOp) -> Unit,
+    val legible: (TextOp) -> TextOp,
 )
 
 private fun pickActions(vm: EditorViewModel) = PickActions(
@@ -635,6 +683,7 @@ private fun pickActions(vm: EditorViewModel) = PickActions(
     delete = vm::delete,
     replace = vm::replace,
     editText = { vm.textDraft = com.levinium.photos.TextDraft(it.at, it.lin, it.text, it.id, it.isBubble, it.kind) },
+    legible = vm::legible,
 )
 
 @Composable
@@ -657,19 +706,15 @@ private fun colorOf(op: DrawOp): Int = when (op) {
     is RegionOp -> 0
 }
 
+/**
+ * The palette, after an Auto swatch when [auto] is not null (on when true): black or white,
+ * whichever reads over what is underneath.
+ */
 @Composable
-private fun BigIconButton(icon: ImageVector, label: String, rotation: Float = 0f, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = Modifier.height(52.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.rotate(rotation))
-        Spacer(Modifier.width(6.dp))
-        Text(label)
-    }
-}
-
-@Composable
-private fun ColorChips(selected: Int, onPick: (Int) -> Unit) {
+private fun ColorChips(selected: Int, auto: Boolean? = null, onAuto: () -> Unit = {}, onPick: (Int) -> Unit) {
+    if (auto != null) AutoSwatch(auto, onAuto)
     PALETTE.forEach { c ->
-        val isSel = c == selected
+        val isSel = c == selected && auto != true
         Box(
             Modifier
                 .size(44.dp)
@@ -734,7 +779,7 @@ private class MarkupExtras(
     val tool: Tool,
     val shape: ShapeKind,
     val filled: Boolean,
-    val textBackground: Boolean,
+    val text: TextLook,
     val nextStep: Int,
     val bubble: BubbleLook,
     val set: MarkupSetters,
@@ -744,7 +789,11 @@ private class MarkupSetters(
     val shape: (ShapeKind) -> Unit,
     val filled: (Boolean) -> Unit,
     val textBackground: (Boolean) -> Unit,
+    val textOutline: (Boolean) -> Unit,
 )
+
+/** Plain text's Background and Outline. */
+private class TextLook(val background: Boolean, val outline: Boolean)
 
 /** A new bubble's kind (chosen on its own row), outline and shadow, and what changes the last two. */
 class BubbleLook(
@@ -755,7 +804,7 @@ class BubbleLook(
 )
 
 private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
-    vm.tool, vm.shapeKind, vm.shapeFilled, vm.textBackground, vm.nextStep,
+    vm.tool, vm.shapeKind, vm.shapeFilled, TextLook(vm.textBackground, vm.toolStyle.textOutline), vm.nextStep,
     BubbleLook(
         vm.toolStyle.bubbleKind, vm.toolStyle.bubbleOutline, vm.toolStyle.bubbleShadow,
     ) { outline, shadow ->
@@ -766,6 +815,7 @@ private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
         shape = { vm.shapeKind = it },
         filled = { vm.shapeFilled = it },
         textBackground = { vm.textBackground = it },
+        textOutline = { vm.toolStyle.textOutline = it },
     ),
 )
 
@@ -773,9 +823,12 @@ private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
 private fun MarkupExtraChoices(p: MarkupExtras) {
     when (p.tool) {
         Tool.RECT -> ShapeChoice(p.shape, p.filled, p.set.shape, p.set.filled)
-        Tool.TEXT -> BackgroundChip(p.textBackground, false, p.set.textBackground)
+        Tool.TEXT -> {
+            BackgroundChip(p.text.background, false, p.set.textBackground)
+            if (!p.text.background) LetterOutlineTile(p.text.outline, p.set.textOutline)
+        }
         Tool.BUBBLE -> {
-            if (p.bubble.kind != BubbleKind.SOUND) BackgroundChip(p.textBackground, true, p.set.textBackground)
+            if (p.bubble.kind != BubbleKind.SOUND) BackgroundChip(p.text.background, true, p.set.textBackground)
             BubbleChips(p.bubble.kind, p.bubble.outline, p.bubble.shadow, p.bubble.onChange)
         }
         Tool.STEP -> Text("Tap to place ${p.nextStep}", style = MaterialTheme.typography.bodyMedium)

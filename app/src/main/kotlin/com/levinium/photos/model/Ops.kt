@@ -191,6 +191,8 @@ data class TextOp(
     val shadow: Boolean = false,
     /** The bubble's look; plain speech for bubbles saved before there was a choice. */
     val kind: BubbleKind = BubbleKind.SPEECH,
+    /** Plain text only: its letters outlined in black or white, whichever stands out from [color]. */
+    val outlineLetters: Boolean = false,
 ) : DrawOp {
     val isBubble get() = tail != null
 

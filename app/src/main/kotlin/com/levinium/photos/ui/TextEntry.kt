@@ -33,6 +33,8 @@ import com.levinium.photos.EditorViewModel
 import com.levinium.photos.TextDraft
 import com.levinium.photos.model.Op
 import com.levinium.photos.model.TextOp
+import com.levinium.photos.render.Legible
+import com.levinium.photos.render.Renderer
 import com.levinium.photos.render.placeBubble
 
 /** Stands in for the id of a new mark while it is being typed; it gets a real one when added. */
@@ -123,13 +125,26 @@ fun EditorViewModel.cancelText() {
     setLive(null)
 }
 
+/**
+ * [op] in black or white, whichever reads over the photo under it, and outlined too where even
+ * that is weak; unchanged when there is no photo.
+ */
+fun EditorViewModel.legible(op: TextOp): TextOp {
+    val bmp = image?.bitmap ?: return op
+    val pick = Legible.over(bmp, Renderer.bodyBounds(op))
+    return op.copy(color = pick.color, outlineLetters = op.outlineLetters || pick.outline)
+}
+
 private fun EditorViewModel.editedOp(draft: TextDraft): TextOp? =
     draft.editingId?.let { id -> ops.firstOrNull { it.id == id } as? TextOp }
 
 /** A new text or bubble from [draft] in the current style; a bubble is placed beside its spot. */
 private fun EditorViewModel.newTextOp(draft: TextDraft, id: Long): Op {
     val style = TextOp(id, draft.at, draft.text, color, textSize, draft.lin, textBackground)
-    if (!draft.bubble) return style
+    if (!draft.bubble) {
+        val text = style.copy(outlineLetters = toolStyle.textOutline)
+        return if (toolStyle.textAuto) legible(text) else text
+    }
     val bmp = image?.bitmap
     val bubble = style.copy(outline = toolStyle.bubbleOutline, shadow = toolStyle.bubbleShadow, kind = draft.kind)
     val w = bmp?.width?.toFloat() ?: Float.MAX_VALUE

@@ -1,0 +1,3 @@
+- Text starts on Auto: black or white to read over the photo, outlined where needed.
+- Outline option for text.
+- Compact icon buttons for a picked mark's options.
