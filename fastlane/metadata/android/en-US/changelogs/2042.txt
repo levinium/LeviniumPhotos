@@ -1,0 +1,1 @@
+- Speech bubbles: a new Bubble tool. Tap what it should point at and type. Select a bubble to move it, drag its point, edit the text or fill it with the colour.

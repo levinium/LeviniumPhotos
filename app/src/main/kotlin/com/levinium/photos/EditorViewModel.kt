@@ -26,19 +26,19 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.levinium.photos.detect.ObjectEraser
 import com.levinium.photos.detect.FaceDetector
+import com.levinium.photos.detect.ObjectEraser
 import com.levinium.photos.io.ImageIo
 import com.levinium.photos.io.LoadedImage
 import com.levinium.photos.io.SessionStore
 import com.levinium.photos.model.AdjustOp
-import com.levinium.photos.model.EditSteps
 import com.levinium.photos.model.AdjustParam
 import com.levinium.photos.model.Affine
 import com.levinium.photos.model.CropMath
 import com.levinium.photos.model.CropOp
 import com.levinium.photos.model.CropRatio
 import com.levinium.photos.model.DrawOp
+import com.levinium.photos.model.EditSteps
 import com.levinium.photos.model.EraseOp
 import com.levinium.photos.model.Filter
 import com.levinium.photos.model.FlipOp
@@ -86,7 +86,8 @@ import kotlinx.coroutines.withContext
 enum class Tool {
     /** No tool picked: the photo can be zoomed and panned, and Back closes it. */
     NONE,
-    CROP, FIND_TEXT, FACES, ERASE, ROTATE, ADJUST, FILTERS, SELECT, PEN, HIGHLIGHTER, RECT, ARROW, TEXT, STEP, BLUR,
+    CROP, FIND_TEXT, FACES, ERASE, ROTATE, ADJUST, FILTERS, SELECT,
+    PEN, HIGHLIGHTER, RECT, ARROW, TEXT, BUBBLE, STEP, BLUR,
 }
 
 /** Progress of reading the text in the image for the Find text tool. */
@@ -140,8 +141,17 @@ private const val FACE_SIDE_PAD = 0.15f
 private const val FACE_TOP_PAD = 0.3f
 private const val FACE_BOTTOM_PAD = 0.1f
 
-/** A text being typed: new at [at] with [lin], or an edit of [editingId]. */
-data class TextDraft(val at: P, val lin: List<Float>, val text: String = "", val editingId: Long? = null)
+/**
+ * A text being typed: new at [at] with [lin], or an edit of [editingId]. A new speech bubble
+ * ([bubble]) points at [at], and its box is placed beside it once the text is known.
+ */
+data class TextDraft(
+    val at: P,
+    val lin: List<Float>,
+    val text: String = "",
+    val editingId: Long? = null,
+    val bubble: Boolean = false,
+)
 
 /** A short note on what undo or redo just did; [seq] differs for each one, so a repeat shows again. */
 data class StepNote(val text: String, val seq: Int)
@@ -671,7 +681,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     val stepRadius get() = textSize * STEP_RADIUS_FACTOR
 
     /** What the width setting is called for the current tool. */
-    val sizeLabel get() = if (tool == Tool.TEXT || tool == Tool.STEP) "Size" else "Width"
+    val sizeLabel get() = if (tool == Tool.TEXT || tool == Tool.BUBBLE || tool == Tool.STEP) "Size" else "Width"
 
     /** The number the next step marker gets: one more than the highest so far. */
     val nextStep get() = (ops.filterIsInstance<StepOp>().maxOfOrNull { it.number } ?: 0) + 1
@@ -951,3 +961,4 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         }
     }
 }
+

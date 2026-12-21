@@ -97,7 +97,7 @@ its own step, so undo brings the object back.
 
 ## Mark it up
 
-Pen, highlighter, boxes and ellipses, arrows, text and numbered steps, in eight colours. Every
+Pen, highlighter, boxes and ellipses, arrows, text, speech bubbles and numbered steps, in eight colours. Every
 mark stays editable until you save: move it, resize it, recolour it, retype it.
 
 <img src="docs/screenshots/markup.webp" width="280" alt="A white arrow and the words Our ride! pointing at a balloon">
@@ -202,6 +202,8 @@ filters shown as live thumbnails of your photo, each with a strength slider.
      Ellipse, and Filled.
    - **Text:** tap where the text should start. Tap an existing text to edit it. Turn on
      **Background** for a filled label.
+   - **Bubble:** tap what the bubble should point at, then type. The bubble goes beside that spot;
+     select it to move it, drag the end of its point, edit the text, or fill it with the colour.
    - **Step:** each tap places the next number. Select a marker to change its number.
    - **Find text:** the text is read when you open the tool (about half a second for a
      screenshot). Found personal data is outlined in red; the chips choose which kinds

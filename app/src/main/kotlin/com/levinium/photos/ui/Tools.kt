@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.BorderColor
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Crop
@@ -138,6 +139,7 @@ private val TOOLS = listOf(
     ToolDef(Tool.RECT, "Shape", Icons.Filled.CropSquare),
     ToolDef(Tool.ARROW, "Arrow", Icons.Filled.ArrowOutward),
     ToolDef(Tool.TEXT, "Text", Icons.Filled.TextFields),
+    ToolDef(Tool.BUBBLE, "Bubble", Icons.Filled.ChatBubbleOutline),
     ToolDef(Tool.STEP, "Step", Icons.Filled.LooksOne),
     ToolDef(Tool.BLUR, "Blur", Icons.Filled.BlurOn),
 )
@@ -315,11 +317,12 @@ private fun ShapeChoice(shape: ShapeKind, filled: Boolean, onShape: (ShapeKind) 
 }
 
 @Composable
-private fun BackgroundChip(on: Boolean, onChange: (Boolean) -> Unit) {
+private fun BackgroundChip(on: Boolean, bubble: Boolean, onChange: (Boolean) -> Unit) {
     FilterChip(
         selected = on,
         onClick = { onChange(!on) },
-        label = { Text("Background") },
+        // A bubble always has a background: the choice is white or the colour.
+        label = { Text(if (bubble) "Filled" else "Background") },
         modifier = Modifier.height(44.dp),
     )
 }
@@ -585,10 +588,12 @@ private fun SelectOptions(vm: EditorViewModel) {
         else -> {
             if (op is TextOp) {
                 FilledTonalButton(
-                    onClick = { vm.textDraft = com.levinium.photos.TextDraft(op.at, op.lin, op.text, op.id) },
+                    onClick = {
+                        vm.textDraft = com.levinium.photos.TextDraft(op.at, op.lin, op.text, op.id, op.isBubble)
+                    },
                     modifier = Modifier.height(52.dp),
                 ) { Text("Edit text") }
-                BackgroundChip(op.background) { vm.replace(op.copy(background = it)) }
+                BackgroundChip(op.background, op.isBubble) { vm.replace(op.copy(background = it)) }
             }
             if (op is StepOp) StepNumber(op) { vm.replace(op.copy(number = it)) }
             ColorChips(colorOf(op)) { vm.replace(op.recolored(it)) }
@@ -724,7 +729,7 @@ private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
 private fun MarkupExtraChoices(p: MarkupExtras) {
     when (p.tool) {
         Tool.RECT -> ShapeChoice(p.shape, p.filled, p.set.shape, p.set.filled)
-        Tool.TEXT -> BackgroundChip(p.textBackground, p.set.textBackground)
+        Tool.TEXT, Tool.BUBBLE -> BackgroundChip(p.textBackground, p.tool == Tool.BUBBLE, p.set.textBackground)
         Tool.STEP -> Text("Tap to place ${p.nextStep}", style = MaterialTheme.typography.bodyMedium)
         else -> Unit
     }

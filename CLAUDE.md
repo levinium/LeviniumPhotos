@@ -90,6 +90,10 @@ facts that a new session on any computer needs on top of it.
   photo another app made, via `RecoverableSecurityException`).
 - **Buttons name their action** ("Add text", "Discard edits", "Overwrite original"), never OK, Done, Yes,
   Allow or Confirm. Sentence case.
+- **A speech bubble is a `TextOp` with a `tail`** (the point it reaches to), drawn as a rounded box
+  joined to a point (`Renderer.bubblePath`, after Snipium's `CalloutAnnotation`). It is white with a
+  coloured outline, or filled with the colour (`background`). New bubbles are placed beside the tapped
+  spot by `placeBubble`, flipped to stay inside the image.
 - **Viewer gestures share with the pager** (`ui/ZoomImage.kt`): one finger is left unconsumed when the
   photo is not zoomed or is at its edge, so the pager can turn the page. Zoom maths is `model/Zoom.kt`.
 - **After Save copy, the viewer shows the copy, not the original** (`GalleryViewModel.viewCopy`). Going

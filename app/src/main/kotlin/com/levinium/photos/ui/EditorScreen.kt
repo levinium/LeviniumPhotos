@@ -56,8 +56,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.levinium.photos.EditorViewModel
 import com.levinium.photos.SystemBarSizes
+import com.levinium.photos.TextDraft
 import com.levinium.photos.Tool
 import com.levinium.photos.model.TextOp
+import com.levinium.photos.render.placeBubble
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -271,7 +273,7 @@ private fun TextDialog(vm: EditorViewModel, initial: String) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = { vm.textDraft = null },
-        title = { Text(if (vm.textDraft?.editingId != null) "Edit text" else "Add text") },
+        title = { Text(textDialogTitle(vm.textDraft)) },
         text = {
             OutlinedTextField(
                 value = text,
@@ -287,12 +289,28 @@ private fun TextDialog(vm: EditorViewModel, initial: String) {
                 when {
                     editing != null && text.isBlank() -> vm.delete(editing.id)
                     editing != null -> vm.replace(editing.copy(text = text))
+                    text.isNotBlank() && draft.bubble -> vm.add(newBubble(vm, draft, text))
                     text.isNotBlank() -> vm.add(
                         TextOp(vm.newId(), draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground),
                     )
                 }
-            }) { Text(if (vm.textDraft?.editingId != null) "Update text" else "Add text") }
+            }) { Text(textDialogTitle(vm.textDraft).replace("Edit", "Update")) }
         },
         dismissButton = { TextButton(onClick = { vm.textDraft = null }) { Text("Cancel") } },
     )
+}
+
+/** "Add text", "Edit speech bubble" and so on; the button says "Update" for "Edit". */
+private fun textDialogTitle(draft: TextDraft?): String {
+    val verb = if (draft?.editingId != null) "Edit" else "Add"
+    return if (draft?.bubble == true) "$verb speech bubble" else "$verb text"
+}
+
+/** A new speech bubble from [draft], pointing at its spot, with [text] in the current style. */
+private fun newBubble(vm: EditorViewModel, draft: TextDraft, text: String): TextOp {
+    val bmp = vm.image?.bitmap
+    val style = TextOp(0, draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground)
+    val w = bmp?.width?.toFloat() ?: Float.MAX_VALUE
+    val h = bmp?.height?.toFloat() ?: Float.MAX_VALUE
+    return placeBubble(vm.newId(), draft.at, text, style, w, h)
 }

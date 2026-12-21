@@ -144,7 +144,7 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
                     Tool.CROP -> cropGesture(ctx, vm, currentRendered, map, down, slopPx, minCropPx) { liveCrop = it }
                     Tool.PEN, Tool.HIGHLIGHTER, Tool.RECT, Tool.ARROW, Tool.BLUR, Tool.ERASE ->
                         drawGesture(ctx, vm, currentRendered, map, down) { draft = it }
-                    Tool.TEXT -> textGesture(ctx, vm, currentRendered, map, down, slopPx)
+                    Tool.TEXT, Tool.BUBBLE -> textGesture(ctx, vm, currentRendered, map, down, slopPx)
                     Tool.STEP -> stepGesture(ctx, vm, currentRendered, map, down)
                     Tool.SELECT -> selectGesture(ctx, vm, currentRendered, map, down, slopPx)
                     Tool.FIND_TEXT -> pickWordsGesture(ctx, vm, currentRendered, map, down, slopPx)
@@ -377,9 +377,9 @@ private suspend fun AwaitPointerEventScope.textGesture(
     val p = g.toSource(map.toOriented(up))
     val hit = hitTest(vm.ops, p, slop / map.scale)
     if (hit is TextOp) {
-        vm.textDraft = TextDraft(hit.at, hit.lin, hit.text, hit.id)
+        vm.textDraft = TextDraft(hit.at, hit.lin, hit.text, hit.id, hit.isBubble)
     } else {
-        vm.textDraft = TextDraft(p, g.inverseLinear())
+        vm.textDraft = TextDraft(p, g.inverseLinear(), bubble = vm.tool == Tool.BUBBLE)
     }
 }
 
@@ -496,7 +496,7 @@ private fun DrawScope.drawFaces(map: ViewMap, rendered: Rendered, vm: EditorView
     }
 }
 
-private enum class Grab { MOVE, CORNER0, CORNER1, CORNER2, CORNER3, ARROW_FROM, ARROW_TO }
+private enum class Grab { MOVE, CORNER0, CORNER1, CORNER2, CORNER3, ARROW_FROM, ARROW_TO, TAIL }
 
 private suspend fun AwaitPointerEventScope.selectGesture(
     ctx: GestureCtx,
@@ -528,6 +528,7 @@ private suspend fun AwaitPointerEventScope.selectGesture(
             Grab.MOVE -> (target as DrawOp).moved(g.vectorToSource(P(o1.x - o0.x, o1.y - o0.y)))
             Grab.ARROW_FROM -> (target as ArrowOp).copy(from = g.toSource(o1))
             Grab.ARROW_TO -> (target as ArrowOp).copy(to = g.toSource(o1))
+            Grab.TAIL -> (target as TextOp).copy(tail = g.toSource(o1))
             else -> resizeRect(target, g, grab.ordinal - Grab.CORNER0.ordinal, o1)
         }
         vm.setLive(vm.withReplaced(base, changed))
@@ -561,6 +562,7 @@ private fun grabHandle(op: Op, map: ViewMap, rendered: Rendered, at: Offset, slo
             if (near(op.to)) return Grab.ARROW_TO
             if (near(op.from)) return Grab.ARROW_FROM
         }
+        is TextOp -> if (op.tail?.let(::near) == true) return Grab.TAIL
         is RectOp, is RegionOp -> {
             val rect = if (op is RectOp) op.rect else (op as RegionOp).rect
             orientedCorners(g.toOriented(rect)).forEachIndexed { i, c ->
@@ -589,13 +591,8 @@ fun hitTest(ops: List<Op>, p: P, tol: Float): Op? = ops.asReversed().firstOrNull
         is RectOp -> distToRect(p, op.rect) <= tol + op.width / 2
         is ArrowOp -> distToSegment(p, op.from, op.to) <= tol + op.width * 2
         is RegionOp -> distToRect(p, op.rect) <= tol
-        is TextOp -> {
-            val inv = Matrix()
-            Renderer.textMatrix(op).invert(inv)
-            val pts = floatArrayOf(p.x, p.y)
-            inv.mapPoints(pts)
-            distToRect(P(pts[0], pts[1]), Renderer.textBox(op)) <= tol
-        }
+        is TextOp -> distToRect(Renderer.toTextSpace(op, p), Renderer.textBox(op)) <= tol ||
+            op.tail?.let { hypot(p.x - it.x, p.y - it.y) <= tol + op.size / 2 } == true
         is StepOp -> hypot(p.x - op.at.x, p.y - op.at.y) <= op.radius + tol
         else -> false
     }
@@ -611,12 +608,7 @@ fun opBounds(op: Op): R? = when (op) {
     is RectOp -> op.rect.inflate(op.width / 2)
     is ArrowOp -> R.of(op.from, op.to).inflate(op.width * 2)
     is RegionOp -> op.rect
-    is TextOp -> {
-        val box = Renderer.textBox(op)
-        val rf = RectF(box.l, box.t, box.r, box.b)
-        Renderer.textMatrix(op).mapRect(rf)
-        R(rf.left, rf.top, rf.right, rf.bottom)
-    }
+    is TextOp -> Renderer.textBounds(op)
     is StepOp -> R(op.at.x, op.at.y, op.at.x, op.at.y).inflate(op.radius)
     else -> null
 }
@@ -636,6 +628,7 @@ private fun DrawScope.drawSelection(map: ViewMap, rendered: Rendered, op: Op) {
         is ArrowOp -> listOf(op.from, op.to).map { map.toScreen(g.toOriented(it)) }
         is RectOp -> orientedCorners(g.toOriented(op.rect)).map { map.toScreen(it) }
         is RegionOp -> orientedCorners(g.toOriented(op.rect)).map { map.toScreen(it) }
+        is TextOp -> listOfNotNull(op.tail).map { map.toScreen(g.toOriented(it)) }
         else -> emptyList()
     }
     points.forEach { drawHandle(it, r) }

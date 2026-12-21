@@ -16,15 +16,17 @@ import com.levinium.photos.model.DrawOp
 import com.levinium.photos.model.EraseOp
 import com.levinium.photos.model.Geometry
 import com.levinium.photos.model.Op
+import com.levinium.photos.model.P
 import com.levinium.photos.model.R
 import com.levinium.photos.model.RectOp
-import com.levinium.photos.model.ShapeKind
-import com.levinium.photos.model.StepOp
 import com.levinium.photos.model.RegionMode
 import com.levinium.photos.model.RegionOp
+import com.levinium.photos.model.ShapeKind
+import com.levinium.photos.model.StepOp
 import com.levinium.photos.model.StrokeKind
 import com.levinium.photos.model.StrokeOp
 import com.levinium.photos.model.TextOp
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -48,6 +50,19 @@ private const val BLUR_PASSES = 3
 private const val TEXT_SHADOW_RADIUS = 0.08f
 private const val LINE_SPACING = 1.2f
 private const val TEXT_PAD = 0.3f
+/** Speech bubble: padding round the text, corner radius and outline width, times the text size. */
+private const val BUBBLE_PAD = 0.6f
+private const val BUBBLE_RADIUS = 0.7f
+private const val BUBBLE_LINE = 0.09f
+/** The corner radius at most, times the box's shorter side. */
+private const val BUBBLE_ROUND_MAX = 0.4f
+/** Half the width of a bubble's point where it leaves the box, times the box's shorter side. */
+private const val BUBBLE_BASE = 0.15f
+/** The same half width's limits, times the text size. */
+private const val BUBBLE_BASE_MIN = 0.2f
+private const val BUBBLE_BASE_MAX = 0.45f
+/** How far the point's base leans from the middle towards the tail, as a share of the distance. */
+private const val BUBBLE_LEAN = 0.3f
 private const val CORNER_FRACTION = 0.18f
 private const val STEP_RING = 0.1f
 private const val STEP_DIGIT_ONE = 1.1f
@@ -265,7 +280,9 @@ object Renderer {
     fun textPaint(op: TextOp) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = op.size
         isFakeBoldText = true
-        if (op.background) {
+        if (op.isBubble) {
+            color = contrast(bubbleFill(op))
+        } else if (op.background) {
             color = contrast(op.color)
         } else {
             color = op.color
@@ -280,8 +297,75 @@ object Renderer {
         val lines = op.text.split('\n')
         val w = lines.maxOf { paint.measureText(it) }
         val box = R(0f, 0f, w, op.size * LINE_SPACING * lines.size)
-        return if (op.background) box.inflate(op.size * TEXT_PAD) else box
+        return when {
+            op.isBubble -> box.inflate(op.size * BUBBLE_PAD)
+            op.background -> box.inflate(op.size * TEXT_PAD)
+            else -> box
+        }
     }
+
+    /** The bubble's colour: white unless it is filled with the op's colour. */
+    private fun bubbleFill(op: TextOp) = if (op.background) op.color else Color.WHITE
+
+    /** The source-pixel bounds of a text op, a speech bubble's point included. */
+    fun textBounds(op: TextOp): R {
+        val r = bodyBounds(op)
+        val tail = op.tail ?: return r
+        return R(min(r.l, tail.x), min(r.t, tail.y), max(r.r, tail.x), max(r.b, tail.y))
+    }
+
+    /** The source-pixel bounds of the text's box, without a bubble's point. */
+    fun bodyBounds(op: TextOp): R {
+        val box = textBox(op)
+        val rf = RectF(box.l, box.t, box.r, box.b)
+        textMatrix(op).mapRect(rf)
+        return R(rf.left, rf.top, rf.right, rf.bottom)
+    }
+
+    /** [p] (source pixels) in the op's text space. */
+    fun toTextSpace(op: TextOp, p: P): P {
+        val inv = Matrix()
+        textMatrix(op).invert(inv)
+        val pts = floatArrayOf(p.x, p.y)
+        inv.mapPoints(pts)
+        return P(pts[0], pts[1])
+    }
+
+    /**
+     * A speech bubble's outline in text space: the rounded box, joined by a slim point to the tail.
+     * The point leaves the side facing the tail, near the middle, as in Snipium.
+     */
+    private fun bubblePath(op: TextOp, box: R): Path {
+        val radius = min(op.size * BUBBLE_RADIUS, min(box.width, box.height) * BUBBLE_ROUND_MAX)
+        val body = Path().apply { addRoundRect(box.l, box.t, box.r, box.b, radius, radius, Path.Direction.CW) }
+        val tip = op.tail?.let { toTextSpace(op, it) } ?: return body
+        if (box.contains(tip)) return body
+        val cx = (box.l + box.r) / 2
+        val cy = (box.t + box.b) / 2
+        val dx = tip.x - cx
+        val dy = tip.y - cy
+        val half = (min(box.width, box.height) * BUBBLE_BASE)
+            .coerceIn(op.size * BUBBLE_BASE_MIN, op.size * BUBBLE_BASE_MAX)
+        val point = Path()
+        if (abs(dx) / max(1f, box.width) > abs(dy) / max(1f, box.height)) {
+            val x = if (dx > 0) box.r - 1 else box.l + 1
+            val y = safeClamp(cy + dy * BUBBLE_LEAN, box.t + radius + half, box.b - radius - half)
+            point.moveTo(x, y - half)
+            point.lineTo(tip.x, tip.y)
+            point.lineTo(x, y + half)
+        } else {
+            val y = if (dy > 0) box.b - 1 else box.t + 1
+            val x = safeClamp(cx + dx * BUBBLE_LEAN, box.l + radius + half, box.r - radius - half)
+            point.moveTo(x - half, y)
+            point.lineTo(tip.x, tip.y)
+            point.lineTo(x + half, y)
+        }
+        point.close()
+        body.op(point, Path.Op.UNION)
+        return body
+    }
+
+    private fun safeClamp(v: Float, lo: Float, hi: Float) = if (lo > hi) (lo + hi) / 2 else v.coerceIn(lo, hi)
 
     fun textMatrix(op: TextOp): Matrix = Matrix().apply {
         setValues(floatArrayOf(op.lin[0], op.lin[1], op.at.x, op.lin[2], op.lin[3], op.at.y, 0f, 0f, 1f))
@@ -291,7 +375,11 @@ object Renderer {
         val paint = textPaint(op)
         canvas.save()
         canvas.concat(textMatrix(op))
-        if (op.background) {
+        if (op.isBubble) {
+            val path = bubblePath(op, textBox(op))
+            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bubbleFill(op) })
+            if (!op.background) canvas.drawPath(path, strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)))
+        } else if (op.background) {
             val box = textBox(op)
             val corner = op.size * TEXT_PAD
             val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = op.color }

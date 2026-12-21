@@ -138,7 +138,8 @@ data class ArrowOp(override val id: Long, val from: P, val to: P, val color: Int
 }
 
 /**
- * Text drawn at [at] (top-left of the first line). [lin] is the 2x2 linear transform
+ * Text drawn at [at] (top-left of the first line). With a [tail] it is a speech bubble: a rounded
+ * box around the text with a point reaching to [tail] (source pixels). [lin] is the 2x2 linear transform
  * (a, b, c, d as in Matrix MSCALE_X, MSKEW_X, MSKEW_Y, MSCALE_Y) from text space to source
  * space, captured when the text was placed so it reads upright on the view it was typed on.
  */
@@ -151,12 +152,19 @@ data class TextOp(
     val color: Int,
     val size: Float,
     val lin: List<Float> = listOf(1f, 0f, 0f, 1f),
-    /** Draws a filled box of [color] behind the text, and the text in black or white on it. */
+    /**
+     * Draws a filled box of [color] behind the text, and the text in black or white on it. A bubble
+     * without it is white, outlined in [color].
+     */
     val background: Boolean = false,
+    /** Where a speech bubble points; null for plain text. */
+    val tail: P? = null,
 ) : DrawOp {
-    override fun moved(d: P) = copy(at = at + d)
+    val isBubble get() = tail != null
+
+    override fun moved(d: P) = copy(at = at + d, tail = tail?.plus(d))
     override fun recolored(color: Int) = copy(color = color)
-    override fun mapped(t: Affine) = copy(at = t.map(at), lin = t.timesLinear(lin))
+    override fun mapped(t: Affine) = copy(at = t.map(at), lin = t.timesLinear(lin), tail = tail?.let(t::map))
 }
 
 /**

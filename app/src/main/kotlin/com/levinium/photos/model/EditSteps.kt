@@ -66,7 +66,7 @@ object EditSteps {
         is StrokeOp -> if (op.kind == StrokeKind.HIGHLIGHTER) "Highlight" else "Pen"
         is RectOp -> "Shape"
         is ArrowOp -> "Arrow"
-        is TextOp -> "Text"
+        is TextOp -> if (op.isBubble) "Speech bubble" else "Text"
         is StepOp -> "Step ${op.number}"
         is RegionOp -> op.mode.label
     }

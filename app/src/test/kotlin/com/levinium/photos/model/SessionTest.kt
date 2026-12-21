@@ -59,6 +59,7 @@ class SessionTest {
         val ops = listOf(
             RectOp(10, R(1f, 2f, 30f, 40f), -1, 3f, ShapeKind.ELLIPSE, filled = true),
             TextOp(11, P(5f, 5f), "Note", -1, 20f, background = true),
+            TextOp(12, P(40f, 5f), "Look", -1, 20f, tail = P(10f, 90f)),
             StepOp(12, P(50f, 60f), 3, -65_536, 22f, listOf(0f, 1f, -1f, 0f)),
         )
         val json = Session.of("u", 13, "STEP", History(ops), emptyList()).encode()
