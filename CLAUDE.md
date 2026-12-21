@@ -72,8 +72,8 @@ facts that a new session on any computer needs on top of it.
   pixels, so `EditorViewModel.straightenedOps` maps them (`DrawOp.mapped`) whenever the angle
   changes. Region areas become their turned bounds: they may grow, never shrink. The crop is
   not mapped.
-- **Back closes the innermost thing first.** A photo opens on `Tool.NONE`. Back (or tapping the
-  open tool) returns to `NONE`; Back on `NONE` closes the photo, asking Save copy / Discard /
+- **Back closes the innermost thing first.** A photo opens on `Tool.NONE`. Back first drops a
+  picked mark, then (as tapping the open tool does) returns to `NONE`; Back on `NONE` closes the photo, asking Save copy / Discard /
   Cancel when `isDirty`. Closing returns to the viewer or gallery it was opened from, or ends the activity when another app
   sent the photo (`EditorActivity.broughtImage`). Keep `NONE` handled in every `when (vm.tool)`.
 - **The gallery reads MediaStore** with `READ_MEDIA_IMAGES` (plus `READ_MEDIA_VISUAL_USER_SELECTED`
@@ -96,6 +96,14 @@ facts that a new session on any computer needs on top of it.
   Shadow and Filled are chips. `outline` defaults true and `shadow` false in `TextOp` so bubbles saved
   by 0.2.4 still draw as they did. New bubbles are placed beside the tapped
   spot by `placeBubble`, flipped to stay inside the image.
+- **Every markup tool picks marks up; there is no Select tool** (`ui/Selection.kt`, maths in
+  `model/Turn.kt`, unit tested). A tap on a mark picks it; its options replace the tool's. Text,
+  bubble and step tools place only when nothing is picked, so the first tap away drops the pick.
+  Handles stand `FRAME_PAD` off the mark, and a touch inside the mark moves it before any corner
+  takes it. Turning and scaling go through `Shapes.turned`: text and steps scale `size`/`radius`
+  and turn `lin`; shapes keep an `angle` (and turn with Straighten); blur areas never turn; a
+  bubble's `tail` stays put. A second finger on a picked mark pinches and twists it
+  (`pinchSelection`), which the emulator cannot test.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
   fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly

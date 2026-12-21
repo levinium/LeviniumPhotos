@@ -96,7 +96,10 @@ sealed interface DrawOp : Op {
     fun moved(d: P): DrawOp
     fun recolored(color: Int): DrawOp
 
-    /** The op carried through [t]. Rectangles become the bounds of their turned corners. */
+    /**
+     * The op carried through [t]. Shapes turn with it; blur areas become the bounds of their turned
+     * corners.
+     */
     fun mapped(t: Affine): DrawOp
 }
 
@@ -123,10 +126,20 @@ data class RectOp(
     val width: Float,
     val shape: ShapeKind = ShapeKind.RECT,
     val filled: Boolean = false,
+    /** Turned about its centre by this many degrees, clockwise. */
+    val angle: Float = 0f,
 ) : DrawOp {
     override fun moved(d: P) = copy(rect = rect.offset(d))
     override fun recolored(color: Int) = copy(color = color)
-    override fun mapped(t: Affine) = copy(rect = t.mapRect(rect), width = width * t.scale)
+    override fun mapped(t: Affine): RectOp {
+        val c = t.map(Shapes.center(rect))
+        val turn = Angles.angle(P(0f, 0f), P(t.a, t.c))
+        return copy(
+            rect = Shapes.sized(c, rect.width * t.scale, rect.height * t.scale),
+            width = width * t.scale,
+            angle = Angles.normalized(angle + turn),
+        )
+    }
 }
 
 @Serializable

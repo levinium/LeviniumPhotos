@@ -203,16 +203,18 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Rotate:** rotate and flip buttons. **Reset** undoes all rotation and flipping.
    - **Adjust:** pick a setting (a dot marks the ones in use) and drag its slider.
    - **Filters:** tap a thumbnail, then set its strength.
-   - **Select:** tap any annotation or blurred area to move it. Drag the corner dots to resize a
-     box or blur, or the end dots to re-aim an arrow. Change its colour, edit its text, or
-     delete it.
    - **Pen, Highlight, Shape, Arrow:** drag on the image. Shape offers Box, Rounded and
      Ellipse, and Filled.
-   - **Text:** tap where the text should start. Tap an existing text to edit it. Turn on
-     **Background** for a filled label.
-   - **Bubble:** tap what the bubble should point at, then type. The bubble goes beside that spot;
-     select it to move it, drag the end of its point, edit the text, or fill it with the colour.
-   - **Step:** each tap places the next number. Select a marker to change its number.
+   - **Text:** tap where the text should start. Turn on **Background** for a filled label.
+   - **Bubble:** tap what the bubble should point at, then type. The bubble goes beside that spot.
+     New bubbles are white with a soft shadow; **Outline**, **Shadow** and **Filled** change that.
+   - **Step:** each tap places the next number.
+   - **Changing what you added:** in any of these tools, tap a mark to pick it. Drag it to move
+     it, drag a corner to resize it, or drag the round handle above it to turn it (it snaps
+     level). Two fingers on it pinch to resize and twist to turn. Arrows re-aim by their end
+     dots; a bubble's point has its own dot and stays put when the bubble moves. Its own
+     options replace the tool's: colour, text, number, Delete. Tap a picked text again to edit
+     it. Tap elsewhere, **Deselect** or Back to let go.
    - **Find text:** the text is read when you open the tool (about half a second for a
      screenshot). Found personal data is outlined in red; the chips choose which kinds
      **Hide found** covers. Tap or drag over words to pick them for **Hide picked** or **Copy**.

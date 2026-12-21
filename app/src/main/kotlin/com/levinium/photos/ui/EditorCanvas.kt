@@ -58,6 +58,8 @@ import com.levinium.photos.model.R
 import com.levinium.photos.model.RectOp
 import com.levinium.photos.model.RegionOp
 import com.levinium.photos.model.StepOp
+import com.levinium.photos.model.Turn
+import com.levinium.photos.model.Shapes
 import com.levinium.photos.model.StrokeKind
 import com.levinium.photos.model.StrokeOp
 import com.levinium.photos.model.TextOp
@@ -74,10 +76,10 @@ val IMAGE_MARGIN = 32.dp
 /** How far from a handle or edge a touch still takes it. */
 val TOUCH_SLOP = 36.dp
 
-private val HANDLE_RADIUS = 9.dp
+internal val HANDLE_RADIUS = 9.dp
 private val CORNER_LEN = 26.dp
 private val MIN_CROP = 40.dp
-private const val TAP_MOVE_PX = 24f
+internal const val TAP_MOVE_PX = 24f
 private const val SCRIM_ALPHA = 0.6f
 private const val MAX_ZOOM = 10f
 private const val MIN_SHAPE_PX = 6f
@@ -98,6 +100,7 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
     val marginPx = with(density) { IMAGE_MARGIN.toPx() }
     val slopPx = with(density) { TOUCH_SLOP.toPx() }
     val minCropPx = with(density) { MIN_CROP.toPx() }
+    val handles = with(density) { HandleLayout(TOUCH_SLOP.toPx(), TURN_GAP.toPx(), FRAME_PAD.toPx()) }
 
     Box(
         modifier
@@ -142,18 +145,19 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 val ctx = GestureCtx()
                 when (vm.tool) {
                     Tool.CROP -> cropGesture(ctx, vm, currentRendered, map, down, slopPx, minCropPx) { liveCrop = it }
-                    Tool.PEN, Tool.HIGHLIGHTER, Tool.RECT, Tool.ARROW, Tool.BLUR, Tool.ERASE ->
-                        drawGesture(ctx, vm, currentRendered, map, down) { draft = it }
-                    Tool.TEXT, Tool.BUBBLE -> textGesture(ctx, vm, currentRendered, map, down, slopPx)
-                    Tool.STEP -> stepGesture(ctx, vm, currentRendered, map, down)
-                    Tool.SELECT -> selectGesture(ctx, vm, currentRendered, map, down, slopPx)
+                    in MARKUP_TOOLS ->
+                        markupGesture(ctx, vm, currentRendered, map, down, handles) { draft = it }
+                    Tool.ERASE -> drawGesture(ctx, vm, currentRendered, map, down, { false }) { draft = it }
                     Tool.FIND_TEXT -> pickWordsGesture(ctx, vm, currentRendered, map, down, slopPx)
                     Tool.FACES -> faceTapGesture(ctx, vm, currentRendered, map, down)
-                    Tool.NONE, Tool.ROTATE, Tool.ADJUST, Tool.FILTERS -> Unit
+                    else -> Unit
                 }
                 // A tool that ignored the touch still lets a second finger turn it into a pinch.
                 if (!ctx.done) track(ctx, down) {}
-                if (ctx.multi) {
+                val pinched = ctx.pinched
+                if (ctx.multi && pinched != null) {
+                    pinchSelection(vm, SourceView(map, currentRendered.geometry), pinched)
+                } else if (ctx.multi) {
                     while (true) {
                         val event = awaitPointerEvent()
                         if (event.changes.none { it.pressed }) break
@@ -191,8 +195,8 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
                     // The grid shows while the frame is dragged or the photo is being straightened.
                     drawCropFrame(frame, imageRect, liveCrop != null || vm.liveOps != null)
                 }
-                Tool.SELECT -> vm.shownOps.firstOrNull { it.id == vm.selectedId }
-                    ?.let { drawSelection(map, rendered, it) }
+                in MARKUP_TOOLS -> (vm.shownOps.firstOrNull { it.id == vm.selectedId } as? DrawOp)
+                    ?.let { drawSelection(SourceView(map, g), it) }
                 Tool.FIND_TEXT -> drawFoundText(map, rendered, vm)
                 Tool.FACES -> drawFaces(map, rendered, vm)
                 else -> Unit
@@ -212,22 +216,19 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
 }
 
 /** Per-gesture flags: [done] once the pointer was followed to the end, [multi] if a second finger came. */
-private class GestureCtx {
+internal class GestureCtx {
     var done = false
     var multi = false
-}
 
-private fun sourceRectOnScreen(map: ViewMap, g: com.levinium.photos.model.Geometry, r: R): Rect {
-    val rf = RectF(r.l, r.t, r.r, r.b)
-    map.sourceMatrix(g).mapRect(rf)
-    return Rect(rf.left, rf.top, rf.right, rf.bottom)
+    /** Set when the second finger came down on a picked mark: the pinch turns and scales it. */
+    var pinched: Pinched? = null
 }
 
 /**
  * Follows the pointer that went down until it lifts, calling [onMove] for each move, and returns
  * where it lifted. Returns null as soon as a second finger touches: the gesture is a pinch then.
  */
-private suspend fun AwaitPointerEventScope.track(
+internal suspend fun AwaitPointerEventScope.track(
     ctx: GestureCtx,
     down: PointerInputChange,
     onMove: (Offset) -> Unit,
@@ -300,6 +301,7 @@ private suspend fun AwaitPointerEventScope.drawGesture(
     rendered: Rendered,
     map: ViewMap,
     down: PointerInputChange,
+    onTap: () -> Boolean,
     setDraft: (Op?) -> Unit,
 ) {
     val g = rendered.geometry
@@ -313,16 +315,8 @@ private suspend fun AwaitPointerEventScope.drawGesture(
     if (vm.pendingErase != null) return
     val start = src(down.position)
     val points = mutableListOf(start)
-    fun build(end: P): Op = when (tool) {
-        Tool.PEN, Tool.HIGHLIGHTER -> StrokeOp(
-            0, if (tool == Tool.PEN) StrokeKind.PEN else StrokeKind.HIGHLIGHTER, points.toList(), vm.color,
-            if (tool == Tool.HIGHLIGHTER) vm.strokeWidth * 3 else vm.strokeWidth,
-        )
-        Tool.RECT -> RectOp(0, R.of(start, end), vm.color, vm.strokeWidth, vm.shapeKind, vm.shapeFilled)
-        Tool.ARROW -> ArrowOp(0, start, end, vm.color, vm.strokeWidth)
-        Tool.ERASE -> StrokeOp(0, StrokeKind.PEN, points.toList(), ERASE_MARK, vm.brush.dp.dp.toPx() / map.scale)
-        else -> RegionOp(0, R.of(start, end), vm.regionMode)
-    }
+    val brushWidth = vm.brush.dp.dp.toPx() / map.scale
+    fun build(end: P): Op = draftOf(vm, tool, points, end, brushWidth)
     down.consume()
     var end = start
     setDraft(build(start))
@@ -334,8 +328,29 @@ private suspend fun AwaitPointerEventScope.drawGesture(
     }
     setDraft(null)
     if (lifted == null) return
+    // A tap picks the mark under it, or drops the pick, before it would draw a dot.
+    if (hypot(lifted.x - down.position.x, lifted.y - down.position.y) <= TAP_MOVE_PX && onTap()) return
+    vm.selectedId = null
     finishDraw(vm, tool, build(end), MIN_SHAPE_PX / map.scale)
 }
+
+/** The mark [tool] draws for a drag through [points] to [end]; [brushWidth] is the eraser's, in source pixels. */
+private fun draftOf(vm: EditorViewModel, tool: Tool, points: List<P>, end: P, brushWidth: Float): Op {
+    val start = points.first()
+    return when (tool) {
+        Tool.PEN, Tool.HIGHLIGHTER -> StrokeOp(
+            0, if (tool == Tool.PEN) StrokeKind.PEN else StrokeKind.HIGHLIGHTER, points.toList(), vm.color,
+            if (tool == Tool.HIGHLIGHTER) vm.strokeWidth * HIGHLIGHTER_WIDTH else vm.strokeWidth,
+        )
+        Tool.RECT -> RectOp(0, R.of(start, end), vm.color, vm.strokeWidth, vm.shapeKind, vm.shapeFilled)
+        Tool.ARROW -> ArrowOp(0, start, end, vm.color, vm.strokeWidth)
+        Tool.ERASE -> StrokeOp(0, StrokeKind.PEN, points.toList(), ERASE_MARK, brushWidth)
+        else -> RegionOp(0, R.of(start, end), vm.regionMode)
+    }
+}
+
+/** The highlighter is this many times wider than the pen. */
+private const val HIGHLIGHTER_WIDTH = 3
 
 /** An eraser stroke goes to the eraser; a shape is kept when it is not an accidental tap. */
 private fun finishDraw(vm: EditorViewModel, tool: Tool, op: Op, minLen: Float) {
@@ -362,43 +377,71 @@ private fun withId(op: Op, id: Long): Op = when (op) {
     else -> op
 }
 
-private suspend fun AwaitPointerEventScope.textGesture(
+/** The tools whose marks can be picked up: a tap on a mark picks it, and its handles move, resize and turn it. */
+private val MARKUP_TOOLS = setOf(
+    Tool.PEN, Tool.HIGHLIGHTER, Tool.RECT, Tool.ARROW, Tool.BLUR, Tool.TEXT, Tool.BUBBLE, Tool.STEP,
+)
+
+/**
+ * A markup tool's touch. On the picked mark it moves, resizes or turns it. Text, bubbles and
+ * steps are placed by a tap, so a touch on any mark picks it and can drag it; a tap elsewhere
+ * drops the pick, or places a new one when nothing was picked. Drawing tools draw, and a tap
+ * picks the mark under it.
+ */
+private suspend fun AwaitPointerEventScope.markupGesture(
     ctx: GestureCtx,
     vm: EditorViewModel,
     rendered: Rendered,
     map: ViewMap,
     down: PointerInputChange,
-    slop: Float,
+    handles: HandleLayout,
+    setDraft: (Op?) -> Unit,
 ) {
-    down.consume()
-    val up = track(ctx, down) {} ?: return
-    if (hypot(up.x - down.position.x, up.y - down.position.y) > TAP_MOVE_PX) return
-    val g = rendered.geometry
-    val p = g.toSource(map.toOriented(up))
-    val hit = hitTest(vm.ops, p, slop / map.scale)
-    if (hit is TextOp) {
-        vm.textDraft = TextDraft(hit.at, hit.lin, hit.text, hit.id, hit.isBubble)
-    } else {
-        vm.textDraft = TextDraft(p, g.inverseLinear(), bubble = vm.tool == Tool.BUBBLE)
+    val view = SourceView(map, rendered.geometry)
+    val picked = vm.ops.firstOrNull { it.id == vm.selectedId } as? DrawOp
+    val grab = picked?.let { grabOf(it, view, down.position, handles) }
+    if (picked != null && grab != null) return dragSelection(ctx, vm, view, picked, grab, down)
+    val hit = hitTest(vm.ops, view.src(down.position), handles.slop / map.scale) as? DrawOp
+    when {
+        vm.tool in PLACING_TOOLS && hit != null -> dragSelection(ctx, vm, view, hit, Grab.Move, down)
+        vm.tool in PLACING_TOOLS -> placeGesture(ctx, vm, rendered, map, down, picked != null)
+        else -> drawGesture(ctx, vm, rendered, map, down, { pickOnTap(vm, hit, picked) }, setDraft)
     }
 }
 
-/** Step tool: a tap places the next numbered marker there, inside the image. */
-private suspend fun AwaitPointerEventScope.stepGesture(
+/** The tools that place a mark with a tap. */
+private val PLACING_TOOLS = setOf(Tool.TEXT, Tool.BUBBLE, Tool.STEP)
+
+/** A tap in a drawing tool: picks [hit], or drops [picked]. False when neither, so the tap draws. */
+private fun pickOnTap(vm: EditorViewModel, hit: DrawOp?, picked: DrawOp?): Boolean {
+    if (hit == null && picked == null) return false
+    vm.selectedId = hit?.id
+    return true
+}
+
+/** A tap away from every mark with a placing tool: drops the pick when there is one, else places a new mark. */
+private suspend fun AwaitPointerEventScope.placeGesture(
     ctx: GestureCtx,
     vm: EditorViewModel,
     rendered: Rendered,
     map: ViewMap,
     down: PointerInputChange,
+    hadPick: Boolean,
 ) {
     down.consume()
     val up = track(ctx, down) {} ?: return
     if (hypot(up.x - down.position.x, up.y - down.position.y) > TAP_MOVE_PX) return
+    vm.selectedId = null
+    if (hadPick) return
     val g = rendered.geometry
     val b = map.content
     val o = map.toOriented(up)
     val p = g.toSource(P(o.x.coerceIn(b.l, b.r), o.y.coerceIn(b.t, b.b)))
-    vm.add(StepOp(vm.newId(), p, vm.nextStep, vm.color, vm.stepRadius, g.inverseLinear()))
+    if (vm.tool == Tool.STEP) {
+        vm.add(StepOp(vm.newId(), p, vm.nextStep, vm.color, vm.stepRadius, g.inverseLinear()))
+    } else {
+        vm.textDraft = TextDraft(p, g.inverseLinear(), bubble = vm.tool == Tool.BUBBLE)
+    }
 }
 
 /**
@@ -496,87 +539,6 @@ private fun DrawScope.drawFaces(map: ViewMap, rendered: Rendered, vm: EditorView
     }
 }
 
-private enum class Grab { MOVE, CORNER0, CORNER1, CORNER2, CORNER3, ARROW_FROM, ARROW_TO, TAIL }
-
-private suspend fun AwaitPointerEventScope.selectGesture(
-    ctx: GestureCtx,
-    vm: EditorViewModel,
-    rendered: Rendered,
-    map: ViewMap,
-    down: PointerInputChange,
-    slop: Float,
-) {
-    val g = rendered.geometry
-    val pSrc = g.toSource(map.toOriented(down.position))
-    val selected = vm.ops.firstOrNull { it.id == vm.selectedId }
-    var grab: Grab? = selected?.let { grabHandle(it, map, rendered, down.position, slop) }
-    val target: Op = if (grab != null && selected != null) {
-        selected
-    } else {
-        val hit = hitTest(vm.ops, pSrc, slop / map.scale)
-        vm.selectedId = hit?.id
-        grab = Grab.MOVE
-        hit ?: return
-    }
-    down.consume()
-    val base = vm.ops
-    var changed: Op = target
-    val lifted = track(ctx, down) { pos ->
-        val o0 = map.toOriented(down.position)
-        val o1 = map.toOriented(pos)
-        changed = when (grab) {
-            Grab.MOVE -> (target as DrawOp).moved(g.vectorToSource(P(o1.x - o0.x, o1.y - o0.y)))
-            Grab.ARROW_FROM -> (target as ArrowOp).copy(from = g.toSource(o1))
-            Grab.ARROW_TO -> (target as ArrowOp).copy(to = g.toSource(o1))
-            Grab.TAIL -> (target as TextOp).copy(tail = g.toSource(o1))
-            else -> resizeRect(target, g, grab.ordinal - Grab.CORNER0.ordinal, o1)
-        }
-        vm.setLive(vm.withReplaced(base, changed))
-    }
-    if (lifted != null && changed != target) vm.commit(vm.withReplaced(base, changed)) else vm.setLive(null)
-}
-
-/** Corner index in oriented space: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left. */
-private fun orientedCorners(r: R) = listOf(P(r.l, r.t), P(r.r, r.t), P(r.r, r.b), P(r.l, r.b))
-
-private fun resizeRect(op: Op, g: com.levinium.photos.model.Geometry, corner: Int, to: P): Op {
-    val rect = when (op) {
-        is RectOp -> op.rect
-        is RegionOp -> op.rect
-        else -> return op
-    }
-    val o = g.toOriented(rect)
-    val opposite = orientedCorners(o)[(corner + 2) % 4]
-    val next = g.toSource(R.of(opposite, to))
-    return if (op is RectOp) op.copy(rect = next) else (op as RegionOp).copy(rect = next)
-}
-
-private fun grabHandle(op: Op, map: ViewMap, rendered: Rendered, at: Offset, slop: Float): Grab? {
-    val g = rendered.geometry
-    fun near(p: P): Boolean {
-        val s = map.toScreen(g.toOriented(p))
-        return hypot(s.x - at.x, s.y - at.y) <= slop
-    }
-    when (op) {
-        is ArrowOp -> {
-            if (near(op.to)) return Grab.ARROW_TO
-            if (near(op.from)) return Grab.ARROW_FROM
-        }
-        is TextOp -> if (op.tail?.let(::near) == true) return Grab.TAIL
-        is RectOp, is RegionOp -> {
-            val rect = if (op is RectOp) op.rect else (op as RegionOp).rect
-            orientedCorners(g.toOriented(rect)).forEachIndexed { i, c ->
-                val s = map.toScreen(c)
-                if (hypot(s.x - at.x, s.y - at.y) <= slop) return Grab.entries[Grab.CORNER0.ordinal + i]
-            }
-        }
-        else -> Unit
-    }
-    val bounds = opBounds(op) ?: return null
-    val p = g.toSource(map.toOriented(at))
-    return if (distToRect(p, bounds) <= slop / map.scale) Grab.MOVE else null
-}
-
 /** The topmost draw op under [p] (source pixels), within [tol] source pixels. */
 fun hitTest(ops: List<Op>, p: P, tol: Float): Op? = ops.asReversed().firstOrNull { op ->
     when (op) {
@@ -588,7 +550,7 @@ fun hitTest(ops: List<Op>, p: P, tol: Float): Op? = ops.asReversed().firstOrNull
                 op.points.zipWithNext().any { (a, b) -> distToSegment(p, a, b) <= reach }
             }
         }
-        is RectOp -> distToRect(p, op.rect) <= tol + op.width / 2
+        is RectOp -> distToRect(Turn(Shapes.center(op.rect), 1f, -op.angle).map(p), op.rect) <= tol + op.width / 2
         is ArrowOp -> distToSegment(p, op.from, op.to) <= tol + op.width * 2
         is RegionOp -> distToRect(p, op.rect) <= tol
         is TextOp -> distToRect(Renderer.toTextSpace(op, p), Renderer.textBox(op)) <= tol ||
@@ -605,7 +567,7 @@ fun opBounds(op: Op): R? = when (op) {
         val ys = op.points.map { it.y }
         R(xs.min(), ys.min(), xs.max(), ys.max()).inflate(op.width / 2)
     }
-    is RectOp -> op.rect.inflate(op.width / 2)
+    is RectOp -> Shapes.bounds(Shapes.corners(op.rect, op.angle)).inflate(op.width / 2)
     is ArrowOp -> R.of(op.from, op.to).inflate(op.width * 2)
     is RegionOp -> op.rect
     is TextOp -> Renderer.textBounds(op)
@@ -613,28 +575,13 @@ fun opBounds(op: Op): R? = when (op) {
     else -> null
 }
 
-private fun DrawScope.drawDashedRect(r: Rect) {
+internal fun DrawScope.drawDashedRect(r: Rect) {
     val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
     drawRect(Color.Black, r.topLeft, r.size, style = Stroke(5f))
     drawRect(Color.White, r.topLeft, r.size, style = Stroke(3f, pathEffect = dash))
 }
 
-private fun DrawScope.drawSelection(map: ViewMap, rendered: Rendered, op: Op) {
-    val g = rendered.geometry
-    val b = opBounds(op) ?: return
-    drawDashedRect(sourceRectOnScreen(map, g, b).inflate(6.dp.toPx()))
-    val r = HANDLE_RADIUS.toPx()
-    val points = when (op) {
-        is ArrowOp -> listOf(op.from, op.to).map { map.toScreen(g.toOriented(it)) }
-        is RectOp -> orientedCorners(g.toOriented(op.rect)).map { map.toScreen(it) }
-        is RegionOp -> orientedCorners(g.toOriented(op.rect)).map { map.toScreen(it) }
-        is TextOp -> listOfNotNull(op.tail).map { map.toScreen(g.toOriented(it)) }
-        else -> emptyList()
-    }
-    points.forEach { drawHandle(it, r) }
-}
-
-private fun DrawScope.drawHandle(c: Offset, r: Float) {
+internal fun DrawScope.drawHandle(c: Offset, r: Float) {
     drawCircle(Color.Black.copy(alpha = 0.5f), r + 2.dp.toPx(), c)
     drawCircle(Color.White, r, c)
 }

@@ -1,0 +1,3 @@
+- Tap anything you added to pick it, in any tool: drag to move, drag a corner to resize, drag the round handle (or twist two fingers) to turn.
+- Speech bubbles: white with a soft shadow by default, with Outline and Shadow options.
+- Comics: the photo you are adjusting is easier to see.

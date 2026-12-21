@@ -109,7 +109,9 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
 
     // Back steps out of the open tool first; with none open it closes the photo.
     BackHandler {
-        if (vm.tool != Tool.NONE) {
+        if (vm.selectedId != null) {
+            vm.selectedId = null
+        } else if (vm.tool != Tool.NONE) {
             vm.tool = Tool.NONE
             vm.selectedId = null
         } else {

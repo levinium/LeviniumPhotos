@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 enum class Tool {
     /** No tool picked: the photo can be zoomed and panned, and Back closes it. */
     NONE,
-    CROP, FIND_TEXT, FACES, ERASE, ROTATE, ADJUST, FILTERS, SELECT,
+    CROP, FIND_TEXT, FACES, ERASE, ROTATE, ADJUST, FILTERS,
     PEN, HIGHLIGHTER, RECT, ARROW, TEXT, BUBBLE, STEP, BLUR,
 }
 

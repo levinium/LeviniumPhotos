@@ -222,6 +222,8 @@ object Renderer {
         val paint = strokePaint(op.color, op.width)
         if (op.filled) paint.style = Paint.Style.FILL
         val r = op.rect
+        canvas.save()
+        canvas.rotate(op.angle, (r.l + r.r) / 2, (r.t + r.b) / 2)
         when (op.shape) {
             ShapeKind.RECT -> canvas.drawRect(r.l, r.t, r.r, r.b, paint)
             ShapeKind.ROUNDED -> {
@@ -230,6 +232,7 @@ object Renderer {
             }
             ShapeKind.ELLIPSE -> canvas.drawOval(r.l, r.t, r.r, r.b, paint)
         }
+        canvas.restore()
     }
 
     private fun drawStep(canvas: Canvas, op: StepOp) {

@@ -54,7 +54,7 @@ import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -133,7 +133,6 @@ private val TOOLS = listOf(
     ToolDef(Tool.ROTATE, "Rotate", Icons.Filled.Rotate90DegreesCw),
     ToolDef(Tool.ADJUST, "Adjust", Icons.Filled.Tune),
     ToolDef(Tool.FILTERS, "Filters", Icons.Filled.PhotoFilter),
-    ToolDef(Tool.SELECT, "Select", Icons.Filled.TouchApp),
     ToolDef(Tool.PEN, "Pen", Icons.Filled.Draw),
     ToolDef(Tool.HIGHLIGHTER, "Highlight", Icons.Filled.BorderColor),
     ToolDef(Tool.RECT, "Shape", Icons.Filled.CropSquare),
@@ -169,7 +168,7 @@ fun ToolBar(vm: EditorViewModel, modifier: Modifier = Modifier) {
                     .clickable {
                         // Tapping the open tool again closes it, as Back does.
                         vm.tool = if (selected) Tool.NONE else def.tool
-                        if (vm.tool != Tool.SELECT) vm.selectedId = null
+                        vm.selectedId = null
                     }
                     .testTag("tool-${def.tool.name.lowercase()}"),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -192,6 +191,12 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
+        val picked = vm.ops.firstOrNull { it.id == vm.selectedId } as? DrawOp
+        // A picked mark's own options stand in for the tool's; a new pick starts its rows at the left.
+        if (picked != null) {
+            key(picked.id) { SelectOptions(picked, pickActions(vm)) }
+            return@Column
+        }
         when (vm.tool) {
             Tool.CROP -> {
                 OptionRow { CropOptions(vm, bars) }
@@ -207,8 +212,6 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
             Tool.ROTATE -> OptionRow { RotateOptions(vm) }
             Tool.ADJUST -> AdjustOptions(colorPanel(vm))
             Tool.FILTERS -> FilterOptions(colorPanel(vm), vm.filterThumbs)
-            // A new selection starts its row at the left, where its own controls are.
-            Tool.SELECT -> key(vm.selectedId) { OptionRow { SelectOptions(vm) } }
             Tool.FIND_TEXT -> FindTextOptions(
                 FindTextUi(vm.scan, vm.piiKinds, vm.foundToHide.size, vm.pickedWords.size),
                 scanKey = (vm.image ?: Unit) to vm.ops.straightenDegrees(),
@@ -594,44 +597,53 @@ private fun RotateOptions(vm: EditorViewModel) {
     ) { Text("Reset") }
 }
 
+/**
+ * The picked mark's options: its own settings, then its colours. Dragging it moves it; its handles
+ * resize and turn it.
+ */
 @Composable
-private fun SelectOptions(vm: EditorViewModel) {
-    val op = vm.ops.firstOrNull { it.id == vm.selectedId } as? DrawOp
-    if (op == null) {
-        Text(
-            "Tap an annotation or blur to move, resize, recolour or delete it",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        return
-    }
-    BigIconButton(Icons.Filled.Delete, "Delete") { vm.delete(op.id) }
-    when (op) {
-        is RegionOp -> RegionModeChoice(op.mode) { vm.replace(op.copy(mode = it)) }
-        else -> {
-            if (op is TextOp) {
+private fun SelectOptions(op: DrawOp, act: PickActions) {
+    OptionRow {
+        BigIconButton(Icons.Filled.Check, "Deselect", onClick = act.deselect)
+        BigIconButton(Icons.Filled.Delete, "Delete") { act.delete(op.id) }
+        when (op) {
+            is RegionOp -> RegionModeChoice(op.mode) { act.replace(op.copy(mode = it)) }
+            is TextOp -> {
                 FilledTonalButton(
-                    onClick = {
-                        vm.textDraft = com.levinium.photos.TextDraft(op.at, op.lin, op.text, op.id, op.isBubble)
-                    },
+                    onClick = { act.editText(op) },
                     modifier = Modifier.height(52.dp),
                 ) { Text("Edit text") }
-                BackgroundChip(op.background, op.isBubble) { vm.replace(op.copy(background = it)) }
+                BackgroundChip(op.background, op.isBubble) { act.replace(op.copy(background = it)) }
                 if (op.isBubble) {
-                    BubbleChips(op.outline, op.shadow, { o, s -> vm.replace(op.copy(outline = o, shadow = s)) })
+                    BubbleChips(op.outline, op.shadow, { o, s -> act.replace(op.copy(outline = o, shadow = s)) })
                 }
             }
-            if (op is StepOp) StepNumber(op) { vm.replace(op.copy(number = it)) }
-            ColorChips(colorOf(op)) { vm.replace(op.recolored(it)) }
-            if (op is RectOp) {
-                ShapeChoice(
-                    op.shape, op.filled,
-                    { vm.replace(op.copy(shape = it)) },
-                    { vm.replace(op.copy(filled = it)) },
-                )
-            }
+            is StepOp -> StepNumber(op) { act.replace(op.copy(number = it)) }
+            is RectOp -> ShapeChoice(
+                op.shape, op.filled,
+                { act.replace(op.copy(shape = it)) },
+                { act.replace(op.copy(filled = it)) },
+            )
+            else -> Unit
         }
     }
+    if (op !is RegionOp) OptionRow { ColorChips(colorOf(op)) { act.replace(op.recolored(it)) } }
 }
+
+/** What the picked mark's options do. */
+private class PickActions(
+    val deselect: () -> Unit,
+    val delete: (Long) -> Unit,
+    val replace: (DrawOp) -> Unit,
+    val editText: (TextOp) -> Unit,
+)
+
+private fun pickActions(vm: EditorViewModel) = PickActions(
+    deselect = { vm.selectedId = null },
+    delete = vm::delete,
+    replace = vm::replace,
+    editText = { vm.textDraft = com.levinium.photos.TextDraft(it.at, it.lin, it.text, it.id, it.isBubble) },
+)
 
 @Composable
 private fun StepNumber(op: StepOp, onChange: (Int) -> Unit) {
