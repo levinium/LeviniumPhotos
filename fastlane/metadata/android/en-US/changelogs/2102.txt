@@ -1,0 +1,3 @@
+- Full colour picker: shade square, hue strip, HSB, RGB and hex.
+- Eyedropper to take a colour from the photo, with a magnifier.
+- Recent colours row.

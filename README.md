@@ -148,7 +148,7 @@ place.
 ## Mark it up
 
 Pen, highlighter, boxes and ellipses, arrows, text, comic bubbles and numbered steps, in eight
-colours. Every mark stays editable until you save: in any of these tools, tap a mark to move,
+colours or any other. Every mark stays editable until you save: in any of these tools, tap a mark to move,
 resize, turn, recolour or retype it.
 
 Text starts on **Auto**: it comes out black or white, whichever reads over the part of the photo
@@ -156,7 +156,14 @@ it sits on, and where neither reads well on its own (a mid-blue sky, or text acr
 dark), its letters get an outline in the other one. Pick a colour to choose your own; **Outline**
 turns the outline on or off.
 
-<img src="docs/screenshots/markup.webp" width="280" alt="A white arrow and the words Our ride! pointing at a balloon"> <img src="docs/screenshots/text-auto.webp" width="280" alt="Text placed on Auto: black with a white outline on blue sky, black on pale hills, white on a dark forest, outlined where it crosses a balloon">
+For any other colour, tap the rainbow swatch at the end of the colours. The picker works like
+Photoshop's: drag in the square for shade and the strip for hue, or type HSB, RGB or hex values.
+The new colour sits over the one you started with (tap that to go back to it), and the mark
+changes on the photo as you go. The **eyedropper** takes a colour from the photo: slide your
+finger and a magnifier above it shows the colour you will get. Colours you use are kept in a
+row for next time.
+
+<img src="docs/screenshots/markup.webp" width="250" alt="A white arrow and the words Our ride! pointing at a balloon"> <img src="docs/screenshots/text-auto.webp" width="250" alt="Text placed on Auto: black with a white outline on blue sky, black on pale hills, white on a dark forest, outlined where it crosses a balloon"> <img src="docs/screenshots/color-picker.webp" width="250" alt="The colour picker below the photo: a purple shade square, a hue strip, new and current colours, HSB, RGB and hex fields, an eyedropper button, and the picked arrow shown in purple">
 
 ## Adjust and filter
 
@@ -212,7 +219,7 @@ filters shown as live thumbnails of your photo, each with a strength slider.
   each movable, resizable and turnable, with its point aimed by a handle.
 - **Annotations:** pen, highlighter, shapes (box, rounded box, ellipse; outlined or filled),
   arrow, text (optionally on a filled background) and numbered step markers, in eight colours
-  and three widths.
+  or any colour from the picker (with an eyedropper), and three widths.
 - **Redaction:** cover a rectangle with a solid box, or blur or pixelate it. Only the box is
   safe for text: software exists that partly recovers pixelated or blurred text from screenshots.
 - **Find text** (on-device text recognition): reads the text in the image without any network,
@@ -337,6 +344,7 @@ named as on the releases page, to `<build dir>/dist`. Each APK's version code is
 | Canvas, gestures, overlays | `ui/EditorCanvas.kt`, `ui/ViewMap.kt` |
 | Top bar, dialogs | `ui/EditorScreen.kt` |
 | Tool bar and tool options | `ui/Tools.kt`, `ui/BubbleOptions.kt`, `ui/ActionTile.kt` |
+| Colour picker and eyedropper | `ui/ColorPicker.kt`, `ui/ColorFields.kt`, `ColorPickerState.kt`, `model/Hsv.kt` |
 | Picking, moving, resizing and turning marks | `ui/Selection.kt`, `ui/SelectionDraw.kt`, `model/Turn.kt` (unit tested) |
 | Comic bubble shapes and placement | `render/BubbleShapes.kt`, `render/Bubbles.kt` |
 | Comic layout, panels and crop box | `model/Comic.kt` (unit tested), `ComicViewModel.kt`, `ui/Comic*.kt`, `render/ComicRender.kt` |

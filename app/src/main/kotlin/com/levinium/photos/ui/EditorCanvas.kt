@@ -48,6 +48,7 @@ import com.levinium.photos.EditorViewModel
 import com.levinium.photos.Rendered
 import com.levinium.photos.TextDraft
 import com.levinium.photos.Tool
+import com.levinium.photos.dropColor
 import com.levinium.photos.model.ArrowOp
 import com.levinium.photos.model.CropMath
 import com.levinium.photos.model.DrawOp
@@ -91,6 +92,7 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     var liveCrop by remember { mutableStateOf<R?>(null) }
     var draft by remember { mutableStateOf<Op?>(null) }
+    var loupe by remember { mutableStateOf<Loupe?>(null) }
     val cropMode = vm.tool == Tool.CROP
     val g0 = rendered?.geometry
     // Zoom resets when what is framed changes: crop mode shows the whole image, others the crop.
@@ -143,14 +145,20 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val map = mapNow()
                 val ctx = GestureCtx()
-                when (vm.tool) {
-                    Tool.CROP -> cropGesture(ctx, vm, currentRendered, map, down, slopPx, minCropPx) { liveCrop = it }
-                    in MARKUP_TOOLS ->
-                        markupGesture(ctx, vm, currentRendered, map, down, handles) { draft = it }
-                    Tool.ERASE -> drawGesture(ctx, vm, currentRendered, map, down, { false }) { draft = it }
-                    Tool.FIND_TEXT -> pickWordsGesture(ctx, vm, currentRendered, map, down, slopPx)
-                    Tool.FACES -> faceTapGesture(ctx, vm, currentRendered, map, down)
-                    else -> Unit
+                // While the colour picker is open the photo only pans and zooms, or gives a colour.
+                if (vm.picker.eyedropping) {
+                    dropperGesture(ctx, currentRendered, map, down, vm::dropColor) { loupe = it }
+                } else if (vm.picker.pick == null) {
+                    when (vm.tool) {
+                        Tool.CROP ->
+                            cropGesture(ctx, vm, currentRendered, map, down, slopPx, minCropPx) { liveCrop = it }
+                        in MARKUP_TOOLS ->
+                            markupGesture(ctx, vm, currentRendered, map, down, handles) { draft = it }
+                        Tool.ERASE -> drawGesture(ctx, vm, currentRendered, map, down, { false }) { draft = it }
+                        Tool.FIND_TEXT -> pickWordsGesture(ctx, vm, currentRendered, map, down, slopPx)
+                        Tool.FACES -> faceTapGesture(ctx, vm, currentRendered, map, down)
+                        else -> Unit
+                    }
                 }
                 // A tool that ignored the touch still lets a second finger turn it into a pinch.
                 if (!ctx.done) track(ctx, down) {}
@@ -201,6 +209,7 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 Tool.FACES -> drawFaces(map, rendered, vm)
                 else -> Unit
             }
+            loupe?.let { drawLoupe(it) }
         }
         StepNoteBanner(vm.stepNote, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
         if (zoom > 1.01f) {
@@ -213,6 +222,55 @@ fun EditorCanvas(vm: EditorViewModel, modifier: Modifier = Modifier) {
             ) { Text("Fit") }
         }
     }
+}
+
+/** The eyedropper's magnifier: the colour under the finger at [at], shown above it. */
+private class Loupe(val at: Offset, val color: Int)
+
+private const val OPAQUE = 0xFF000000.toInt()
+
+/**
+ * The eyedropper: a magnifier above the finger shows the colour under it while it slides, and
+ * the colour where it lifts goes to [onColor]. It reads the photo as shown, markup included.
+ */
+private suspend fun AwaitPointerEventScope.dropperGesture(
+    ctx: GestureCtx,
+    rendered: Rendered,
+    map: ViewMap,
+    down: PointerInputChange,
+    onColor: (Int) -> Unit,
+    show: (Loupe?) -> Unit,
+) {
+    fun sample(pos: Offset): Int? {
+        val o = map.toOriented(pos)
+        val b = rendered.bitmap
+        val x = (o.x * rendered.scale).toInt()
+        val y = (o.y * rendered.scale).toInt()
+        return if (x in 0 until b.width && y in 0 until b.height) b.getPixel(x, y) or OPAQUE else null
+    }
+    down.consume()
+    show(sample(down.position)?.let { Loupe(down.position, it) })
+    val end = track(ctx, down) { p -> show(sample(p)?.let { Loupe(p, it) }) }
+    show(null)
+    end?.let(::sample)?.let(onColor)
+}
+
+private val LOUPE_RADIUS = 34.dp
+private val LOUPE_LIFT = 96.dp
+private val TARGET_RADIUS = 10.dp
+
+private fun DrawScope.drawLoupe(l: Loupe) {
+    val r = LOUPE_RADIUS.toPx()
+    val lift = LOUPE_LIFT.toPx()
+    // Above the finger, or below it near the top edge.
+    val y = if (l.at.y - lift - r > 0) l.at.y - lift else l.at.y + lift
+    val c = Offset(l.at.x.coerceIn(r, size.width - r), y)
+    drawCircle(Color.Black, r + 4.dp.toPx(), c)
+    drawCircle(Color.White, r + 2.5.dp.toPx(), c)
+    drawCircle(Color(l.color), r, c)
+    val t = TARGET_RADIUS.toPx()
+    drawCircle(Color.Black, t + 1.dp.toPx(), l.at, style = Stroke(1.dp.toPx()))
+    drawCircle(Color.White, t, l.at, style = Stroke(2.dp.toPx()))
 }
 
 /** Per-gesture flags: [done] once the pointer was followed to the end, [multi] if a second finger came. */

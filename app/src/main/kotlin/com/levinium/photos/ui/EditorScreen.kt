@@ -52,6 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.levinium.photos.EditorViewModel
+import com.levinium.photos.cancelColorPicker
+import com.levinium.photos.previewPickerColor
+import com.levinium.photos.usePickerColor
 import com.levinium.photos.SystemBarSizes
 import com.levinium.photos.Tool
 
@@ -103,7 +106,11 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
 
     // Back steps out of the open tool first; with none open it closes the photo.
     BackHandler {
-        if (vm.textDraft != null) {
+        if (vm.picker.eyedropping) {
+            vm.picker.eyedropping = false
+        } else if (vm.picker.pick != null) {
+            vm.cancelColorPicker()
+        } else if (vm.textDraft != null) {
             vm.finishText()
         } else if (vm.selectedId != null) {
             vm.selectedId = null
@@ -211,7 +218,20 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
             } else {
                 EditorCanvas(vm, Modifier.weight(1f))
                 val draft = vm.textDraft
-                if (draft != null) {
+                val pick = vm.picker.pick
+                if (pick != null && vm.picker.eyedropping) {
+                    EyedropperBar({ vm.picker.eyedropping = false })
+                } else if (pick != null) {
+                    ColorPickerPanel(
+                        PickerUi(vm.picker.hsv, pick.start, vm.picker.recent),
+                        PickerActions(
+                            change = vm::previewPickerColor,
+                            eyedropper = { vm.picker.eyedropping = true },
+                            cancel = vm::cancelColorPicker,
+                            use = vm::usePickerColor,
+                        ),
+                    )
+                } else if (draft != null) {
                     // Typing: the mark is on the photo, and the bar above the keyboard fills it in.
                     TextEntryBar(draft, vm::typeText, vm::cancelText, vm::finishText)
                 } else {

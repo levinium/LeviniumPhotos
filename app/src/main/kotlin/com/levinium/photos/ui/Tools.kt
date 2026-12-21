@@ -108,6 +108,7 @@ import com.levinium.photos.BrushSize
 import com.levinium.photos.EditorViewModel
 import com.levinium.photos.FaceState
 import com.levinium.photos.PALETTE
+import com.levinium.photos.openColorPicker
 import com.levinium.photos.ScanState
 import com.levinium.photos.SystemBarSizes
 import com.levinium.photos.Tool
@@ -241,6 +242,7 @@ fun ToolOptions(vm: EditorViewModel, bars: SystemBarSizes, modifier: Modifier = 
                     vm.color,
                     auto = textAutoOf(vm),
                     onAuto = { vm.toolStyle.textAuto = true },
+                    onMore = { vm.openColorPicker(vm.color) },
                     onPick = { vm.color = it },
                 )
                 OptionRow {
@@ -636,12 +638,19 @@ private fun SelectOptions(op: DrawOp, act: PickActions) {
     if (op is TextOp && !op.isBubble) {
         // Auto here sets the colour once, from what is under the text now.
         OptionRow {
-            ColorChips(op.color, auto = false, onAuto = { act.replace(act.legible(op)) }) {
+            ColorChips(
+                op.color,
+                { act.moreColors(op.color) },
+                auto = false,
+                onAuto = { act.replace(act.legible(op)) },
+            ) {
                 act.replace(op.recolored(it))
             }
         }
     } else if (op !is RegionOp) {
-        OptionRow { ColorChips(colorOf(op)) { act.replace(op.recolored(it)) } }
+        OptionRow {
+            ColorChips(colorOf(op), { act.moreColors(colorOf(op)) }) { act.replace(op.recolored(it)) }
+        }
     }
 }
 
@@ -666,8 +675,14 @@ private fun textAutoOf(vm: EditorViewModel) = if (vm.tool == Tool.TEXT) vm.toolS
 
 /** A drawing tool's colours; the Text tool's start with Auto ([auto] not null). */
 @Composable
-private fun MarkupColors(color: Int, auto: Boolean?, onAuto: () -> Unit, onPick: (Int) -> Unit) =
-    OptionRow { ColorChips(color, auto, onAuto, onPick) }
+private fun MarkupColors(
+    color: Int,
+    auto: Boolean?,
+    onAuto: () -> Unit,
+    onMore: () -> Unit,
+    onPick: (Int) -> Unit,
+) =
+    OptionRow { ColorChips(color, onMore, auto, onAuto, onPick) }
 
 /** What the picked mark's options do. */
 private class PickActions(
@@ -676,6 +691,7 @@ private class PickActions(
     val replace: (DrawOp) -> Unit,
     val editText: (TextOp) -> Unit,
     val legible: (TextOp) -> TextOp,
+    val moreColors: (Int) -> Unit,
 )
 
 private fun pickActions(vm: EditorViewModel) = PickActions(
@@ -684,6 +700,7 @@ private fun pickActions(vm: EditorViewModel) = PickActions(
     replace = vm::replace,
     editText = { vm.textDraft = com.levinium.photos.TextDraft(it.at, it.lin, it.text, it.id, it.isBubble, it.kind) },
     legible = vm::legible,
+    moreColors = vm::openColorPicker,
 )
 
 @Composable
@@ -711,7 +728,13 @@ private fun colorOf(op: DrawOp): Int = when (op) {
  * whichever reads over what is underneath.
  */
 @Composable
-private fun ColorChips(selected: Int, auto: Boolean? = null, onAuto: () -> Unit = {}, onPick: (Int) -> Unit) {
+private fun ColorChips(
+    selected: Int,
+    onMore: () -> Unit,
+    auto: Boolean? = null,
+    onAuto: () -> Unit = {},
+    onPick: (Int) -> Unit,
+) {
     if (auto != null) AutoSwatch(auto, onAuto)
     PALETTE.forEach { c ->
         val isSel = c == selected && auto != true
@@ -729,6 +752,32 @@ private fun ColorChips(selected: Int, auto: Boolean? = null, onAuto: () -> Unit 
                 .background(Color(c))
                 .clickable { onPick(c) },
         )
+    }
+    MoreColorsSwatch(selected.takeIf { auto != true && it !in PALETTE }, onMore)
+}
+
+/**
+ * Opens the full colour picker: a rainbow ring, round the colour in use when it is not one of
+ * the palette's, or a plus.
+ */
+@Composable
+private fun MoreColorsSwatch(custom: Int?, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .border(if (custom != null) 3.dp else 0.dp, colors.primary, CircleShape)
+            .padding(if (custom != null) 4.dp else 0.dp)
+            .clip(CircleShape)
+            .background(RAINBOW)
+            .padding(5.dp)
+            .clip(CircleShape)
+            .background(custom?.let { Color(it) } ?: colors.surfaceContainerLow)
+            .clickable(onClickLabel = "More colours", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (custom == null) Icon(Icons.Filled.Add, contentDescription = "More colours", Modifier.size(20.dp))
     }
 }
 

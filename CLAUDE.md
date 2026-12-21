@@ -123,6 +123,12 @@ facts that a new session on any computer needs on top of it.
   photo under the text and judges black and white by WCAG contrast against the least kind 10% of
   it; below 4.5:1 it also sets `TextOp.outlineLetters`. Picking a palette colour turns Auto off.
   `outlineLetters` is a field of its own because `outline` was stored as true on old plain text.
+- **The full colour picker** (`ui/ColorPicker.kt`, after Snipium's `ColorChooser`) takes the
+  tool options' place, so the photo stays in view, and recolours a picked mark live with
+  `setLive`, committing once on Use colour (one undo step). It works in HSB (`model/Hsv.kt`, unit
+  tested) so the hue survives grey and black. The eyedropper reads `Rendered.bitmap`, the photo
+  as shown with its markup. Its state is `ColorPickerState`, outside `EditorViewModel`, which is
+  at detekt's LargeClass limit. There is no opacity: marks are opaque.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
   fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly

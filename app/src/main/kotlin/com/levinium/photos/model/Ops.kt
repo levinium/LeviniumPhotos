@@ -250,3 +250,6 @@ fun distToRect(p: P, r: R): Float {
     val dy = max(max(r.t - p.y, 0f), p.y - r.b)
     return hypot(dx, dy)
 }
+
+/** These ops with [op] in place of the one with its id. */
+fun List<Op>.withReplaced(op: Op) = map { if (it.id == op.id) op else it }

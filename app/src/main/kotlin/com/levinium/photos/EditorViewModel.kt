@@ -57,6 +57,7 @@ import com.levinium.photos.model.R
 import com.levinium.photos.model.RegionMode
 import com.levinium.photos.model.RegionOp
 import com.levinium.photos.model.RotateOp
+import com.levinium.photos.model.withReplaced
 import com.levinium.photos.model.Session
 import com.levinium.photos.model.ShapeKind
 import com.levinium.photos.model.StepOp
@@ -228,6 +229,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     var textBackground by mutableStateOf(false)
     var selectedId by mutableStateOf<Long?>(null)
     var textDraft by mutableStateOf<TextDraft?>(null)
+    val picker = ColorPickerState()
 
     var busy by mutableStateOf(false)
         private set
@@ -645,6 +647,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         liveOps = null
         selectedId = null
         textDraft = null
+        picker.close()
         stepNote = null
         nextId = restore?.nextId ?: nextId
         tool = Tool.entries.firstOrNull { it.name == restore?.tool } ?: Tool.NONE
@@ -762,9 +765,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
 
     fun add(op: Op) = commit(ops + op)
 
-    fun replace(op: Op) = commit(ops.map { if (it.id == op.id) op else it })
-
-    fun withReplaced(base: List<Op>, op: Op) = base.map { if (it.id == op.id) op else it }
+    fun replace(op: Op) = commit(ops.withReplaced(op))
 
     fun delete(id: Long) {
         commit(ops.filterNot { it.id == id })

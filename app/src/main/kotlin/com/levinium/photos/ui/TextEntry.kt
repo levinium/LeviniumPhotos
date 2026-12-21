@@ -33,6 +33,7 @@ import com.levinium.photos.EditorViewModel
 import com.levinium.photos.TextDraft
 import com.levinium.photos.model.Op
 import com.levinium.photos.model.TextOp
+import com.levinium.photos.model.withReplaced
 import com.levinium.photos.render.Legible
 import com.levinium.photos.render.Renderer
 import com.levinium.photos.render.placeBubble
@@ -99,7 +100,7 @@ private fun EditorViewModel.showTextPreview(draft: TextDraft) {
     val editing = editedOp(draft)
     setLive(
         when {
-            editing != null -> withReplaced(ops, editing.copy(text = draft.text))
+            editing != null -> ops.withReplaced(editing.copy(text = draft.text))
             else -> ops + newTextOp(draft, PREVIEW_ID)
         },
     )

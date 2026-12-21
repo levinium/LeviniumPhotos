@@ -22,6 +22,7 @@ import com.levinium.photos.model.StepOp
 import com.levinium.photos.model.StrokeOp
 import com.levinium.photos.model.TextOp
 import com.levinium.photos.model.Turn
+import com.levinium.photos.model.withReplaced
 import com.levinium.photos.render.Renderer
 
 /** How far a picked mark's frame stands off the mark. */
@@ -195,11 +196,11 @@ internal suspend fun AwaitPointerEventScope.dragSelection(
         if (!far && (pos - down.position).getDistance() <= TAP_MOVE_PX) return@track
         far = true
         changed = dragged(op, grab, view, down.position, pos)
-        vm.setLive(vm.withReplaced(base, changed))
+        vm.setLive(base.withReplaced(changed))
     }
     when {
         lifted == null -> ctx.pinched = Pinched(changed, base)
-        changed != op -> vm.commit(vm.withReplaced(base, changed))
+        changed != op -> vm.commit(base.withReplaced(changed))
         else -> {
             vm.setLive(null)
             if (!far && wasSelected && op is TextOp) {
@@ -218,10 +219,10 @@ internal suspend fun AwaitPointerEventScope.pinchSelection(vm: EditorViewModel, 
         val turn = Turn(pivotOf(cur), event.calculateZoom(), event.calculateRotation() * view.handedness)
         val moved = cur.moved(view.srcVector(event.calculatePan()))
         cur = Shapes.turned(if (cur is TextOp) (moved as TextOp).copy(tail = cur.tail) else moved, turn)
-        vm.setLive(vm.withReplaced(start.base, cur))
+        vm.setLive(start.base.withReplaced(cur))
         event.changes.forEach { it.consume() }
     }
     val original = start.base.firstOrNull { it.id == cur.id }
-    if (cur != original) vm.commit(vm.withReplaced(start.base, cur)) else vm.setLive(null)
+    if (cur != original) vm.commit(start.base.withReplaced(cur)) else vm.setLive(null)
 }
 
