@@ -159,6 +159,10 @@ data class TextOp(
     val background: Boolean = false,
     /** Where a speech bubble points; null for plain text. */
     val tail: P? = null,
+    /** A white bubble's outline in [color]. Off by default for new bubbles; older ones had it. */
+    val outline: Boolean = true,
+    /** A soft shadow under a bubble. On by default for new bubbles; older ones had none. */
+    val shadow: Boolean = false,
 ) : DrawOp {
     val isBubble get() = tail != null
 

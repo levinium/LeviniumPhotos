@@ -216,7 +216,9 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     var compare by mutableStateOf(false)
     var filterThumbs by mutableStateOf<Map<Filter, Bitmap>>(emptyMap())
         private set
-    var color by mutableStateOf(PALETTE[0])
+    val toolStyle = ToolStyle()
+    var color: Int get() = toolStyle.color(tool)
+        set(value) = toolStyle.setColor(tool, value)
     var widthLevel by mutableStateOf(1)
     var regionMode by mutableStateOf(RegionMode.PIXELATE)
     var shapeKind by mutableStateOf(ShapeKind.RECT)

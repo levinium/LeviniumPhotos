@@ -91,8 +91,10 @@ facts that a new session on any computer needs on top of it.
 - **Buttons name their action** ("Add text", "Discard edits", "Overwrite original"), never OK, Done, Yes,
   Allow or Confirm. Sentence case.
 - **A speech bubble is a `TextOp` with a `tail`** (the point it reaches to), drawn as a rounded box
-  joined to a point (`Renderer.bubblePath`, after Snipium's `CalloutAnnotation`). It is white with a
-  coloured outline, or filled with the colour (`background`). New bubbles are placed beside the tapped
+  joined to a point (`Renderer.bubblePath`, after Snipium's `CalloutAnnotation`). New bubbles are white
+  with a soft shadow, no outline, and text in the colour (black by default, `ToolStyle`); Outline,
+  Shadow and Filled are chips. `outline` defaults true and `shadow` false in `TextOp` so bubbles saved
+  by 0.2.4 still draw as they did. New bubbles are placed beside the tapped
   spot by `placeBubble`, flipped to stay inside the image.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,

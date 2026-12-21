@@ -327,6 +327,28 @@ private fun BackgroundChip(on: Boolean, bubble: Boolean, onChange: (Boolean) -> 
     )
 }
 
+/** Outline and Shadow chips for a speech bubble; [onChange] gets (outline, shadow). */
+@Composable
+private fun BubbleChips(
+    outline: Boolean,
+    shadow: Boolean,
+    onChange: (Boolean, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilterChip(
+        selected = outline,
+        onClick = { onChange(!outline, shadow) },
+        label = { Text("Outline") },
+        modifier = Modifier.height(44.dp),
+    )
+    FilterChip(
+        selected = shadow,
+        onClick = { onChange(outline, !shadow) },
+        label = { Text("Shadow") },
+        modifier = Modifier.height(44.dp),
+    )
+}
+
 /** What the Find text panel shows. */
 private class FindTextUi(val scan: ScanState, val kinds: Set<PiiKind>, val foundCount: Int, val pickedCount: Int)
 
@@ -594,6 +616,9 @@ private fun SelectOptions(vm: EditorViewModel) {
                     modifier = Modifier.height(52.dp),
                 ) { Text("Edit text") }
                 BackgroundChip(op.background, op.isBubble) { vm.replace(op.copy(background = it)) }
+                if (op.isBubble) {
+                    BubbleChips(op.outline, op.shadow, { o, s -> vm.replace(op.copy(outline = o, shadow = s)) })
+                }
             }
             if (op is StepOp) StepNumber(op) { vm.replace(op.copy(number = it)) }
             ColorChips(colorOf(op)) { vm.replace(op.recolored(it)) }
@@ -707,6 +732,7 @@ private class MarkupExtras(
     val filled: Boolean,
     val textBackground: Boolean,
     val nextStep: Int,
+    val bubble: BubbleLook,
     val set: MarkupSetters,
 )
 
@@ -716,8 +742,15 @@ private class MarkupSetters(
     val textBackground: (Boolean) -> Unit,
 )
 
+/** A bubble's outline and shadow, and what changes them (outline, shadow). */
+class BubbleLook(val outline: Boolean, val shadow: Boolean, val onChange: (Boolean, Boolean) -> Unit)
+
 private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
     vm.tool, vm.shapeKind, vm.shapeFilled, vm.textBackground, vm.nextStep,
+    BubbleLook(vm.toolStyle.bubbleOutline, vm.toolStyle.bubbleShadow) { outline, shadow ->
+        vm.toolStyle.bubbleOutline = outline
+        vm.toolStyle.bubbleShadow = shadow
+    },
     MarkupSetters(
         shape = { vm.shapeKind = it },
         filled = { vm.shapeFilled = it },
@@ -729,7 +762,11 @@ private fun markupExtras(vm: EditorViewModel) = MarkupExtras(
 private fun MarkupExtraChoices(p: MarkupExtras) {
     when (p.tool) {
         Tool.RECT -> ShapeChoice(p.shape, p.filled, p.set.shape, p.set.filled)
-        Tool.TEXT, Tool.BUBBLE -> BackgroundChip(p.textBackground, p.tool == Tool.BUBBLE, p.set.textBackground)
+        Tool.TEXT -> BackgroundChip(p.textBackground, false, p.set.textBackground)
+        Tool.BUBBLE -> {
+            BackgroundChip(p.textBackground, true, p.set.textBackground)
+            BubbleChips(p.bubble.outline, p.bubble.shadow, p.bubble.onChange)
+        }
         Tool.STEP -> Text("Tap to place ${p.nextStep}", style = MaterialTheme.typography.bodyMedium)
         else -> Unit
     }

@@ -217,10 +217,20 @@ private fun DrawScope.drawPage(ui: ComicUi, f: PreviewFit, pickedColor: Color) {
                 style = Stroke(Comic.PANEL * Comic.OUTLINE * s),
             )
         }
-        if (ui.picked == i) {
-            drawRect(pickedColor, tl, Size(cell.width * s, cell.height * s), style = Stroke(4.dp.toPx()))
+    }
+    val picked = ui.picked?.let { f.page.panels.getOrNull(it) } ?: return
+    // Dim every other panel and ring the picked one, so it is plain which photo the controls act on.
+    f.page.panels.forEach { cell ->
+        if (cell !== picked) {
+            drawRect(Color.Black.copy(alpha = 0.45f), screen(cell.l, cell.t), Size(cell.width * s, cell.height * s))
         }
     }
+    val ring = 6.dp.toPx()
+    val tl = screen(picked.l, picked.t)
+    val size = Size(picked.width * s, picked.height * s)
+    val outer = Size(size.width + ring, size.height + ring)
+    drawRect(pickedColor, tl - Offset(ring / 2, ring / 2), outer, style = Stroke(ring))
+    drawRect(Color.White, tl, size, style = Stroke(2.dp.toPx()))
 }
 
 /** The comic screen's state, read from [vm]. */

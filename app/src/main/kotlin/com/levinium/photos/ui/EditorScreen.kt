@@ -310,6 +310,7 @@ private fun textDialogTitle(draft: TextDraft?): String {
 private fun newBubble(vm: EditorViewModel, draft: TextDraft, text: String): TextOp {
     val bmp = vm.image?.bitmap
     val style = TextOp(0, draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground)
+        .copy(outline = vm.toolStyle.bubbleOutline, shadow = vm.toolStyle.bubbleShadow)
     val w = bmp?.width?.toFloat() ?: Float.MAX_VALUE
     val h = bmp?.height?.toFloat() ?: Float.MAX_VALUE
     return placeBubble(vm.newId(), draft.at, text, style, w, h)

@@ -63,6 +63,13 @@ private const val BUBBLE_BASE_MIN = 0.2f
 private const val BUBBLE_BASE_MAX = 0.45f
 /** How far the point's base leans from the middle towards the tail, as a share of the distance. */
 private const val BUBBLE_LEAN = 0.3f
+
+/** Blur of a bubble's shadow, and half its drop, as a share of the text size. */
+private const val BUBBLE_SHADOW = 0.25f
+private const val BUBBLE_SHADOW_COLOR = 0x5A000000
+
+/** Paler text colours than this would vanish on a white bubble, so they fall back to black. */
+private const val PLAIN_TEXT_MAX_LUMINANCE = 0.8f
 private const val CORNER_FRACTION = 0.18f
 private const val STEP_RING = 0.1f
 private const val STEP_DIGIT_ONE = 1.1f
@@ -281,7 +288,9 @@ object Renderer {
         textSize = op.size
         isFakeBoldText = true
         if (op.isBubble) {
-            color = contrast(bubbleFill(op))
+            // In a plain white bubble the colour goes to the text, so choosing one always shows.
+            val plain = !op.background && !op.outline && luminance(op.color) < PLAIN_TEXT_MAX_LUMINANCE
+            color = if (plain) op.color else contrast(bubbleFill(op))
         } else if (op.background) {
             color = contrast(op.color)
         } else {
@@ -377,8 +386,17 @@ object Renderer {
         canvas.concat(textMatrix(op))
         if (op.isBubble) {
             val path = bubblePath(op, textBox(op))
-            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bubbleFill(op) })
-            if (!op.background) canvas.drawPath(path, strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)))
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = bubbleFill(op)
+                // A soft shadow lifts the bubble off a busy photo.
+                if (op.shadow) {
+                    setShadowLayer(op.size * BUBBLE_SHADOW, 0f, op.size * BUBBLE_SHADOW / 2, BUBBLE_SHADOW_COLOR)
+                }
+            }
+            canvas.drawPath(path, fill)
+            if (!op.background && op.outline) {
+                canvas.drawPath(path, strokePaint(op.color, max(2f, op.size * BUBBLE_LINE)))
+            }
         } else if (op.background) {
             val box = textBox(op)
             val corner = op.size * TEXT_PAD
