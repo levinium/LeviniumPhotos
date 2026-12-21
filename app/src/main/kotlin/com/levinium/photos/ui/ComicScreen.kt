@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -44,6 +48,7 @@ import com.levinium.photos.model.ComicStyle
 import com.levinium.photos.model.P
 import com.levinium.photos.model.PanelShape
 import com.levinium.photos.model.PhotoFrame
+import com.levinium.photos.model.R
 import com.levinium.photos.render.ComicRender
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -56,13 +61,15 @@ class ComicUi(
     val style: ComicStyle,
     val picked: Int?,
     val saving: Boolean,
+    val cropping: Boolean,
 )
 
 class ComicActions(
     val back: () -> Unit,
     val save: () -> Unit,
     val tap: (Int) -> Unit,
-    val drag: (Int, Float, Float) -> Unit,
+    /** Panel, pan in page pixels (x, y) and pinch zoom factor. */
+    val drag: (Int, Float, Float, Float) -> Unit,
     val restyle: (ComicStyle) -> Unit,
     val photo: PhotoActions,
 )
@@ -71,6 +78,12 @@ class ComicActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComicScreen(ui: ComicUi, actions: ComicActions, modifier: Modifier = Modifier) {
+    val cropping = ui.picked?.takeIf { ui.cropping }
+    val photo = cropping?.let { ui.previews.getOrNull(it) }
+    if (cropping != null && photo != null) {
+        ComicCropBox(photo, ui.frames[cropping].crop, actions.photo.applyCrop, actions.photo.cancelCrop, modifier)
+        return
+    }
     BackHandler(onBack = actions.back)
     val ready = ui.previews.none { it == null } && !ui.saving
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -122,7 +135,7 @@ private class PreviewFit(val page: ComicPage, val scale: Float, val origin: Offs
 private fun ComicPreview(
     ui: ComicUi,
     onTap: (Int) -> Unit,
-    onDrag: (Int, Float, Float) -> Unit,
+    onDrag: (Int, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val page = ui.page
@@ -134,25 +147,44 @@ private fun ComicPreview(
     Canvas(
         modifier
             .pointerInput(page) {
-                detectTapGestures { at -> fitNow[0]?.panelAt(at)?.let(tap) }
-            }
-            .pointerInput(page) {
-                var panel: Int? = null
-                detectDragGestures(
-                    onDragStart = { at -> panel = fitNow[0]?.panelAt(at) },
-                    onDragEnd = { panel = null },
-                    onDragCancel = { panel = null },
-                ) { change, amount ->
-                    val i = panel ?: return@detectDragGestures
-                    val f = fitNow[0] ?: return@detectDragGestures
-                    change.consume()
-                    drag(i, amount.x / f.scale, amount.y / f.scale)
-                }
+                panelGestures({ at -> fitNow[0]?.let { f -> f.panelAt(at)?.let { it to f.scale } } }, tap, drag)
             },
     ) {
         val f = PreviewFit.of(page, size)
         fitNow[0] = f
         drawPage(ui, f, pickedColor)
+    }
+}
+
+/**
+ * One gesture on a panel: a tap picks it; one finger drags its photo; two fingers pinch to zoom
+ * it and drag it. [panelAt] gives the panel under a point and the preview scale.
+ */
+private suspend fun PointerInputScope.panelGestures(
+    panelAt: (Offset) -> Pair<Int, Float>?,
+    onTap: (Int) -> Unit,
+    onMove: (Int, Float, Float, Float) -> Unit,
+) {
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val (panel, scale) = panelAt(down.position) ?: return@awaitEachGesture
+        var moving = false
+        var travel = Offset.Zero
+        do {
+            val event = awaitPointerEvent()
+            val zoom = event.calculateZoom()
+            val pan = event.calculatePan()
+            if (!moving) {
+                travel += pan
+                moving = travel.getDistance() > slop || event.changes.size > 1
+            }
+            if (moving) {
+                if (zoom != 1f || pan != Offset.Zero) onMove(panel, pan.x / scale, pan.y / scale, zoom)
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+        } while (event.changes.any { it.pressed })
+        if (!moving) onTap(panel)
     }
 }
 
@@ -193,18 +225,21 @@ private fun DrawScope.drawPage(ui: ComicUi, f: PreviewFit, pickedColor: Color) {
 
 /** The comic screen's state, read from [vm]. */
 fun comicUi(vm: ComicViewModel) =
-    ComicUi(vm.previews.toList(), vm.frames.toList(), vm.page, vm.style, vm.picked, vm.saving)
+    ComicUi(vm.previews.toList(), vm.frames.toList(), vm.page, vm.style, vm.picked, vm.saving, vm.cropping)
 
 /** The comic screen's controls, acting on [vm]; [onSaved] gets the saved comic. */
 fun comicActions(vm: ComicViewModel, onSaved: (android.net.Uri) -> Unit) = ComicActions(
     back = { if (vm.picked != null) vm.picked = null else vm.close() },
     save = { vm.save(onSaved) },
     tap = vm::tap,
-    drag = vm::reframe,
+    drag = vm::transform,
     restyle = { vm.style = it },
     photo = PhotoActions(
         move = vm::move,
         adjust = vm::adjust,
         done = { vm.picked = null },
+        crop = { vm.cropping = true },
+        applyCrop = vm::applyCrop,
+        cancelCrop = { vm.cropping = false },
     ),
 )

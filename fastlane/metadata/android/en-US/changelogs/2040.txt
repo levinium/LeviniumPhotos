@@ -1,2 +1,2 @@
 - Speech bubbles: a new Bubble tool. Tap what it should point at and type.
-- Comics: select 2 to 9 photos and tap Make a comic. Auto layout fits the photos without cutting them; tap a photo to change its shape, zoom it, move it, or drag it to reframe. Save opens the comic in the editor.
+- Comics: select 2 to 9 photos and tap Make a comic. Auto layout fits the photos without cutting them. Tap a photo to crop it with a crop box or a preset shape, pinch to zoom, drag to reframe, or move it. Save opens the comic in the editor.

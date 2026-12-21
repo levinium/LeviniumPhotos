@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.levinium.photos.model.Comic
 import com.levinium.photos.model.PhotoFrame
 import com.levinium.photos.model.PhotoShape
+import com.levinium.photos.model.R
 
 /** The photo picked in a comic: its [frame], whether it may change [shapes], its place [index] of [count]. */
 class PhotoChoice(val frame: PhotoFrame, val shapes: Boolean, val index: Int, val count: Int)
@@ -36,6 +38,9 @@ class PhotoActions(
     val move: (Int) -> Unit,
     val adjust: ((PhotoFrame) -> PhotoFrame) -> Unit,
     val done: () -> Unit,
+    val crop: () -> Unit,
+    val applyCrop: (R?) -> Unit,
+    val cancelCrop: () -> Unit,
 )
 
 /** Controls for the one photo picked in a comic: its place, its shape and its zoom. */
@@ -60,12 +65,16 @@ fun PhotoOptions(choice: PhotoChoice, actions: PhotoActions, modifier: Modifier 
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                FilledTonalButton(onClick = actions.crop) {
+                    Icon(Icons.Filled.Crop, contentDescription = null)
+                    Text(if (choice.frame.crop == null) "Crop" else "Recrop", Modifier.padding(start = 6.dp))
+                }
                 FilledTonalButton(onClick = { actions.move(-1) }, enabled = choice.index > 0) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    Text("Move earlier", Modifier.padding(start = 6.dp))
+                    Text("Earlier", Modifier.padding(start = 6.dp))
                 }
                 FilledTonalButton(onClick = { actions.move(1) }, enabled = choice.index < choice.count - 1) {
-                    Text("Move later", Modifier.padding(end = 6.dp))
+                    Text("Later", Modifier.padding(end = 6.dp))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
             }
@@ -76,8 +85,9 @@ fun PhotoOptions(choice: PhotoChoice, actions: PhotoActions, modifier: Modifier 
                 ) {
                     PhotoShape.entries.forEach { shape ->
                         FilterChip(
-                            selected = choice.frame.shape == shape,
-                            onClick = { actions.adjust { it.copy(shape = shape) } },
+                            // A custom crop gives the photo its own shape: no preset is chosen then.
+                            selected = choice.frame.shape == shape && choice.frame.crop == null,
+                            onClick = { actions.adjust { it.copy(shape = shape, crop = null) } },
                             label = { Text(shape.label) },
                         )
                     }

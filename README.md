@@ -99,8 +99,8 @@ its own step, so undo brings the object back.
 
 Select 2 to 9 photos in the gallery and tap **Make a comic**. **Auto** reads each photo's shape and
 picks the row, column, grid or big-first arrangement that makes the best-shaped page, with every
-panel keeping its photo's shape. Tap a photo to cut it to a shape, zoom it, drag it to reframe or
-move it earlier or later; the layout is worked out again each time. **Save comic** saves it to
+panel keeping its photo's shape. Tap a photo to crop it with a crop box or to a preset shape, pinch
+it to zoom, drag it to reframe or move it earlier or later; the layout is worked out again each time. **Save comic** saves it to
 Pictures/Edited and opens it in the editor for speech bubbles.
 
 ## Mark it up

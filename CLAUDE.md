@@ -97,7 +97,9 @@ facts that a new session on any computer needs on top of it.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
   fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly
-  better). Previews are 800 px copies; `ComicRender.export` reads each photo again at twice its panel
+  better). A photo's custom crop (`PhotoFrame.crop`, fractions) stands in for the whole photo: its
+shape sets the panel's and zoom/pan act inside it. One gesture per panel (`panelGestures`): a tap
+picks, one finger pans, two pinch. Previews are 800 px copies; `ComicRender.export` reads each photo again at twice its panel
   size, one at a time, and the page is capped at 4096 px.
 - **Viewer gestures share with the pager** (`ui/ZoomImage.kt`): one finger is left unconsumed when the
   photo is not zoomed or is at its edge, so the pager can turn the page. Zoom maths is `model/Zoom.kt`.

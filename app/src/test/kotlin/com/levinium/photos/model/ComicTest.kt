@@ -83,4 +83,13 @@ class ComicTest {
         val page = Comic.page(noGaps.copy(layout = ComicLayout.ROW), List(9) { 1f })
         assertEquals(Comic.MAX_SIDE / 9000f, Comic.exportScale(page), 0.0001f)
     }
+
+    @Test
+    fun aCustomCropIsThePanelsWholePhoto() {
+        // The right half of a 2000 x 1000 photo: a 1000 x 1000 square panel, showing just that.
+        val frame = PhotoFrame(crop = R(0.5f, 0f, 1f, 1f))
+        assertEquals(listOf(1f), Comic.panelAspects(noGaps, listOf(2f), listOf(frame)))
+        near(R(1000f, 0f, 2000f, 1000f), Comic.coverCrop(2000f, 1000f, 300f, 300f, frame))
+        near(R(1250f, 250f, 1750f, 750f), Comic.coverCrop(2000f, 1000f, 300f, 300f, frame.copy(zoom = 2f)))
+    }
 }

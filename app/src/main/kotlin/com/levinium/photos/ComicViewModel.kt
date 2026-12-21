@@ -17,13 +17,15 @@ import com.levinium.photos.model.Comic
 import com.levinium.photos.model.ComicPage
 import com.levinium.photos.model.ComicStyle
 import com.levinium.photos.model.PhotoFrame
+import com.levinium.photos.model.PhotoShape
+import com.levinium.photos.model.R
 import com.levinium.photos.render.ComicRender
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Small copies of the photos for the comic's preview: enough for a phone screen. */
 private const val PREVIEW_SIDE = 800
@@ -46,6 +48,9 @@ class ComicViewModel(app: Application, private val state: SavedStateHandle) : An
 
     /** The panel picked for adjusting; null when none. */
     var picked by mutableStateOf<Int?>(null)
+
+    /** Whether the crop box shows for the picked photo. */
+    var cropping by mutableStateOf(false)
 
     var saving by mutableStateOf(false)
         private set
@@ -88,6 +93,7 @@ class ComicViewModel(app: Application, private val state: SavedStateHandle) : An
     }
 
     fun close() {
+        cropping = false
         uris.clear()
         previews.clear()
         frames.clear()
@@ -118,12 +124,19 @@ class ComicViewModel(app: Application, private val state: SavedStateHandle) : An
         frames[i] = change(frames[i])
     }
 
-    /** Moves the photo in panel [i] by [dx], [dy] page pixels. */
-    fun reframe(i: Int, dx: Float, dy: Float) {
+    /** Zooms the photo in panel [i] by [zoomBy] (a pinch) and moves it by [dx], [dy] page pixels. */
+    fun transform(i: Int, dx: Float, dy: Float, zoomBy: Float) {
         val bmp = previews.getOrNull(i) ?: return
         val cell = page.panels.getOrNull(i) ?: return
+        val zoomed = frames[i].let { it.copy(zoom = (it.zoom * zoomBy).coerceIn(1f, Comic.MAX_ZOOM)) }
         val w = bmp.width.toFloat()
-        frames[i] = Comic.reframed(w, bmp.height.toFloat(), cell.width, cell.height, frames[i], dx, dy)
+        frames[i] = Comic.reframed(w, bmp.height.toFloat(), cell.width, cell.height, zoomed, dx, dy)
+    }
+
+    /** Sets the picked photo's custom crop ([crop] in fractions; null for none) and closes the crop box. */
+    fun applyCrop(crop: R?) {
+        cropping = false
+        adjust { it.copy(crop = crop, shape = PhotoShape.ORIGINAL, x = 0f, y = 0f, zoom = 1f) }
     }
 
     /** Saves the comic to Pictures/Edited and hands its Uri to [onSaved]. */
