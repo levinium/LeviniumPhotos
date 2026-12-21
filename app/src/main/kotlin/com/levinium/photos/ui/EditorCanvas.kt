@@ -397,6 +397,12 @@ private suspend fun AwaitPointerEventScope.markupGesture(
     handles: HandleLayout,
     setDraft: (Op?) -> Unit,
 ) {
+    if (vm.textDraft != null) {
+        // A touch on the photo while typing finishes the text, as a tap away from a pick drops it.
+        down.consume()
+        if (track(ctx, down) {} != null) vm.finishText()
+        return
+    }
     val view = SourceView(map, rendered.geometry)
     val picked = vm.ops.firstOrNull { it.id == vm.selectedId } as? DrawOp
     val grab = picked?.let { grabOf(it, view, down.position, handles) }

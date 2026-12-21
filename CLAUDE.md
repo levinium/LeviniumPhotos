@@ -112,6 +112,10 @@ facts that a new session on any computer needs on top of it.
   and turn `lin`; shapes keep an `angle` (and turn with Straighten); blur areas never turn; a
   bubble's `tail` stays put. A second finger on a picked mark pinches and twists it
   (`pinchSelection`), which the emulator cannot test.
+- **Text is typed in place** (`ui/TextEntry.kt`): a tap with Text or Bubble, or editing a picked
+  one, opens a bar above the keyboard in place of the tools, and the mark is drawn on the photo
+  as live ops (a new one under `PREVIEW_ID`, with a `|` where the cursor is) until Add/Done, a
+  tap on the photo or Back keeps it, or Cancel drops it. There is no text dialog.
 - **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
   Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
   fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly

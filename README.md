@@ -111,12 +111,13 @@ Select 2 to 9 photos in the gallery and tap **Make a comic**.
 ### Speech bubbles and other lettering
 
 The **Bubble** tool has six kinds, each shown on its button as a small drawing of itself. Tap
-what a bubble should point at and type; the bubble goes beside that spot.
+what a bubble should point at: the bubble appears beside that spot, and the words fill it as you
+type in the bar above the keyboard. Tap the photo, or **Add**, when you're done.
 
 | Kind | Looks like |
 |---|---|
 | **Speech** | A rounded box with a point to the speaker. |
-| **Thought** | A cloud with a trail of little circles. |
+| **Thought** | A cloud with a trail of three dots. |
 | **Shout** | A spiky burst with a sharp point. |
 | **Whisper** | A speech bubble with a dashed outline. |
 | **Caption** | A pale yellow narration box with no point. |
@@ -130,7 +131,8 @@ fills the bubble with the colour, and **Outline** and **Shadow** turn each on or
 Tap any bubble to pick it up: drag it to move it, drag a corner to resize it, drag the round
 handle above it to turn it, or drag the dot at the end of its point to aim it. The point stays
 on what it points at while the bubble moves. Its options switch it to another kind, change the
-text, the colour or the look, or delete it.
+text, the colour or the look, or delete it. Tap a picked bubble again to change its words in
+place.
 
 ## Mark it up
 
@@ -239,10 +241,11 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Filters:** tap a thumbnail, then set its strength.
    - **Pen, Highlight, Shape, Arrow:** drag on the image. Shape offers Box, Rounded and
      Ellipse, and Filled.
-   - **Text:** tap where the text should start. Turn on **Background** for a filled label.
+   - **Text:** tap where the text should start and type; the words appear on the photo as you
+     type. Turn on **Background** for a filled label.
    - **Bubble:** pick Speech, Thought, Shout, Whisper, Caption or Sound (each button draws its
      kind), tap what the bubble
-     should point at, then type. The bubble goes beside that spot (a caption or sound goes
+     should point at, then type into it. The bubble goes beside that spot (a caption or sound goes
      where you tapped). New bubbles are white with a soft shadow; **Outline**, **Shadow** and
      **Filled** change that.
    - **Step:** each tap places the next number.

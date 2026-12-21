@@ -1,0 +1,2 @@
+- Text and bubbles are typed in place: the mark appears where you tap and fills in as you type.
+- Editing their words works the same way.

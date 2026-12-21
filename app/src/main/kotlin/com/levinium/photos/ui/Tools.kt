@@ -634,7 +634,7 @@ private fun pickActions(vm: EditorViewModel) = PickActions(
     deselect = { vm.selectedId = null },
     delete = vm::delete,
     replace = vm::replace,
-    editText = { vm.textDraft = com.levinium.photos.TextDraft(it.at, it.lin, it.text, it.id, it.isBubble) },
+    editText = { vm.textDraft = com.levinium.photos.TextDraft(it.at, it.lin, it.text, it.id, it.isBubble, it.kind) },
 )
 
 @Composable

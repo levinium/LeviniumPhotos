@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -50,16 +49,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.levinium.photos.EditorViewModel
 import com.levinium.photos.SystemBarSizes
-import com.levinium.photos.TextDraft
 import com.levinium.photos.Tool
-import com.levinium.photos.model.TextOp
-import com.levinium.photos.render.placeBubble
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,7 +103,9 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
 
     // Back steps out of the open tool first; with none open it closes the photo.
     BackHandler {
-        if (vm.selectedId != null) {
+        if (vm.textDraft != null) {
+            vm.finishText()
+        } else if (vm.selectedId != null) {
             vm.selectedId = null
         } else if (vm.tool != Tool.NONE) {
             vm.tool = Tool.NONE
@@ -214,9 +210,15 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                 }
             } else {
                 EditorCanvas(vm, Modifier.weight(1f))
-                // No tools for an image that could not be opened: they would wait for it forever.
-                if (vm.tool != Tool.NONE) ToolOptions(vm, bars)
-                ToolBar(vm)
+                val draft = vm.textDraft
+                if (draft != null) {
+                    // Typing: the mark is on the photo, and the bar above the keyboard fills it in.
+                    TextEntryBar(draft, vm::typeText, vm::cancelText, vm::finishText)
+                } else {
+                    // No tools for an image that could not be opened: they would wait for it forever.
+                    if (vm.tool != Tool.NONE) ToolOptions(vm, bars)
+                    ToolBar(vm)
+                }
             }
         }
     }
@@ -264,56 +266,6 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
         HistorySheet(steps, applied, onPick = vm::jumpTo, onDismiss = { historyOpen = false })
     }
 
-    vm.textDraft?.let { draft -> TextDialog(vm, draft.text) }
     if (aboutOpen) AboutDialog(onDismiss = { aboutOpen = false })
 }
 
-@Composable
-private fun TextDialog(vm: EditorViewModel, initial: String) {
-    var text by remember { mutableStateOf(initial) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = { vm.textDraft = null },
-        title = { Text(textDialogTitle(vm.textDraft)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-        },
-        confirmButton = {
-            Button(onClick = {
-                val draft = vm.textDraft ?: return@Button
-                vm.textDraft = null
-                val editing = draft.editingId?.let { id -> vm.ops.firstOrNull { it.id == id } as? TextOp }
-                when {
-                    editing != null && text.isBlank() -> vm.delete(editing.id)
-                    editing != null -> vm.replace(editing.copy(text = text))
-                    text.isNotBlank() && draft.bubble -> vm.add(newBubble(vm, draft, text))
-                    text.isNotBlank() -> vm.add(
-                        TextOp(vm.newId(), draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground),
-                    )
-                }
-            }) { Text(textDialogTitle(vm.textDraft).replace("Edit", "Update")) }
-        },
-        dismissButton = { TextButton(onClick = { vm.textDraft = null }) { Text("Cancel") } },
-    )
-}
-
-/** "Add text", "Edit speech bubble" and so on; the button says "Update" for "Edit". */
-private fun textDialogTitle(draft: TextDraft?): String {
-    val verb = if (draft?.editingId != null) "Edit" else "Add"
-    return if (draft?.bubble == true) "$verb ${draft.kind.noun.lowercase()}" else "$verb text"
-}
-
-/** A new bubble from [draft], pointing at its spot, with [text] in the current style. */
-private fun newBubble(vm: EditorViewModel, draft: TextDraft, text: String): TextOp {
-    val bmp = vm.image?.bitmap
-    val style = TextOp(0, draft.at, text, vm.color, vm.textSize, draft.lin, vm.textBackground)
-        .copy(outline = vm.toolStyle.bubbleOutline, shadow = vm.toolStyle.bubbleShadow, kind = draft.kind)
-    val w = bmp?.width?.toFloat() ?: Float.MAX_VALUE
-    val h = bmp?.height?.toFloat() ?: Float.MAX_VALUE
-    return placeBubble(vm.newId(), draft.at, text, style, w, h)
-}
