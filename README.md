@@ -12,6 +12,16 @@ run on the phone.**
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84)
 ![license](https://img.shields.io/badge/license-GPL--3.0-blue)
 
+<p>
+  <a href="https://github.com/levinium/LeviniumPhotos/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="72" alt="Get it on GitHub"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/levinium/LeviniumPhotos"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="72" alt="Get it on Obtainium"></a>
+</p>
+
+**[Download the latest release](https://github.com/levinium/LeviniumPhotos/releases/latest)**:
+on most phones take the file ending in **`arm64-v8a.apk`**. Or install it with
+**[Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/levinium/LeviniumPhotos)** to get each new version as it comes out; see [Download](#download)
+for the other files and how updates work.
+
 | Make comics | Hide personal details |
 |:---:|:---:|
 | <img src="docs/screenshots/comic.webp" width="400" alt="A three-panel comic of two drawn people and hot-air balloons, with speech, thought, shout and whisper bubbles, a caption and a WHOOSH sound effect"> | <img src="docs/screenshots/find-text-hidden.webp" width="400" alt="A chat with the email, phone number and card number covered by black boxes"> |
@@ -42,9 +52,10 @@ LineageOS.
 The app cannot check for updates itself, because that would need the network. Two ways to get
 them:
 
-- **[Obtainium](https://github.com/ImranR98/Obtainium)**, a free app that watches GitHub
-  releases. Add `https://github.com/levinium/LeviniumPhotos` and it tells you about new
-  versions and installs them.
+- **[Obtainium](https://github.com/ImranR98/Obtainium)** (recommended), a free app that
+  watches GitHub releases, tells you about new versions and installs them. With Obtainium
+  installed, open **[this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/levinium/LeviniumPhotos)** on your phone and tap **Add**. Or, in Obtainium,
+  tap **Add app** and paste `https://github.com/levinium/LeviniumPhotos`.
 - **F-Droid**: a submission is planned. It asks new apps for six months of public development or
   some proven users first. Until it is listed, use GitHub releases.
 
