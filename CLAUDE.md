@@ -94,6 +94,11 @@ facts that a new session on any computer needs on top of it.
   joined to a point (`Renderer.bubblePath`, after Snipium's `CalloutAnnotation`). It is white with a
   coloured outline, or filled with the colour (`background`). New bubbles are placed beside the tapped
   spot by `placeBubble`, flipped to stay inside the image.
+- **Comics** (`ComicViewModel`, `ui/Comic*.kt`): the layout maths is `model/Comic.kt` (unit tested).
+  Rows are justified: each row spans the page and its height makes its panels, at their own shapes,
+  fill it. Auto tries every arrangement and keeps the page nearest 4:5 (Big first only when clearly
+  better). Previews are 800 px copies; `ComicRender.export` reads each photo again at twice its panel
+  size, one at a time, and the page is capped at 4096 px.
 - **Viewer gestures share with the pager** (`ui/ZoomImage.kt`): one finger is left unconsumed when the
   photo is not zoomed or is at its edge, so the pager can turn the page. Zoom maths is `model/Zoom.kt`.
 - **After Save copy, the viewer shows the copy, not the original** (`GalleryViewModel.viewCopy`). Going

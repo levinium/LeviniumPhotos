@@ -101,10 +101,14 @@ object ImageIo {
         return "${base}_edited.${extension(mime)}"
     }
 
-    /** Writes a new image to Pictures/Edited and returns its content Uri. */
+    /** Writes an edited copy of [sourceName] to Pictures/Edited and returns its content Uri. */
     fun saveCopy(context: Context, bitmap: Bitmap, sourceName: String, sourceMime: String): Uri {
         val mime = outputMime(sourceMime)
-        val name = editedName(sourceName, mime)
+        return saveNew(context, bitmap, editedName(sourceName, mime), mime)
+    }
+
+    /** Writes [bitmap] to Pictures/Edited as [name] and returns its content Uri. */
+    fun saveNew(context: Context, bitmap: Bitmap, name: String, mime: String): Uri {
         val resolver = context.contentResolver
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
@@ -43,6 +44,7 @@ import com.levinium.photos.PendingRemoval
 import com.levinium.photos.Removal
 import com.levinium.photos.io.MediaImage
 import com.levinium.photos.io.MediaLibrary
+import com.levinium.photos.model.Comic
 
 /** The gallery's top bar: where you are, the way back, and the menu. A null way is not offered. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,6 +114,9 @@ fun SelectionBar(
                     actions.remove(selected, Removal.FOREVER)
                 }
             } else {
+                IconButton(onClick = { actions.makeComic(selected) }, enabled = selected.size in 2..Comic.MOST) {
+                    Icon(Icons.Filled.AutoAwesomeMosaic, contentDescription = "Make a comic")
+                }
                 BarButton(Icons.Filled.Share, "Share") { actions.share(selected) }
                 BarButton(Icons.Filled.Delete, "Move to trash") { actions.remove(selected, Removal.TRASH) }
             }

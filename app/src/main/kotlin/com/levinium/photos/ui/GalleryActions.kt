@@ -11,6 +11,7 @@ class GalleryActions(
     val pickWithSystem: () -> Unit,
     val browseFiles: () -> Unit,
     val openPermissions: () -> Unit,
+    val makeComic: (List<MediaImage>) -> Unit,
 )
 
 /** What the Permissions page can open. */

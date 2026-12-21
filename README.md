@@ -95,6 +95,14 @@ its own step, so undo brings the object back.
 
 <img src="docs/screenshots/erase-before.webp" width="280" alt="A brush stroke over a blue and white balloon, while erasing"> <img src="docs/screenshots/erase-after.webp" width="280" alt="The same photo with that balloon gone and clean sky in its place">
 
+## Make a comic
+
+Select 2 to 9 photos in the gallery and tap **Make a comic**. **Auto** reads each photo's shape and
+picks the row, column, grid or big-first arrangement that makes the best-shaped page, with every
+panel keeping its photo's shape. Tap a photo to cut it to a shape, zoom it, drag it to reframe or
+move it earlier or later; the layout is worked out again each time. **Save comic** saves it to
+Pictures/Edited and opens it in the editor for speech bubbles.
+
 ## Mark it up
 
 Pen, highlighter, boxes and ellipses, arrows, text, speech bubbles and numbered steps, in eight colours. Every

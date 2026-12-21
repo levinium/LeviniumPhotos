@@ -1,1 +1,2 @@
-- Speech bubbles: a new Bubble tool. Tap what it should point at and type. Select a bubble to move it, drag its point, edit the text or fill it with the colour.
+- Speech bubbles: a new Bubble tool. Tap what it should point at and type.
+- Comics: select 2 to 9 photos and tap Make a comic. Auto layout fits the photos without cutting them; tap a photo to change its shape, zoom it, move it, or drag it to reframe. Save opens the comic in the editor.

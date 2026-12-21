@@ -20,6 +20,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -32,6 +33,7 @@ import androidx.core.net.toUri
 import com.levinium.photos.io.MediaAccess
 import com.levinium.photos.io.MediaImage
 import com.levinium.photos.io.MediaLibrary
+import com.levinium.photos.ui.ComicScreen
 import com.levinium.photos.ui.EditorScreen
 import com.levinium.photos.ui.GalleryActions
 import com.levinium.photos.ui.GalleryScreen
@@ -40,6 +42,8 @@ import com.levinium.photos.ui.PermissionsDialog
 import com.levinium.photos.ui.RemoveDialog
 import com.levinium.photos.ui.ViewerActions
 import com.levinium.photos.ui.ViewerScreen
+import com.levinium.photos.ui.comicActions
+import com.levinium.photos.ui.comicUi
 
 private const val PREFS = "gallery"
 private const val ASKED_KEY = "asked_media_access"
@@ -53,6 +57,7 @@ class EditorActivity : ComponentActivity() {
 
     private val vm: EditorViewModel by viewModels()
     private val gallery: GalleryViewModel by viewModels()
+    private val comic: ComicViewModel by viewModels()
 
     private val remover = PhotoRemover(this) {
         gallery.select(emptyList())
@@ -97,6 +102,10 @@ class EditorActivity : ComponentActivity() {
             },
             browseFiles = { documents.launch(arrayOf("image/*")) },
             openPermissions = { permissionsOpen = true },
+            makeComic = {
+                comic.start(it)
+                gallery.select(emptyList())
+            },
         )
 
         setContent {
@@ -122,6 +131,14 @@ class EditorActivity : ComponentActivity() {
         val viewed = gallery.viewedId
         when {
             vm.sourceUri != null -> EditorScreen(vm, bars, onExit = ::closePhoto)
+            comic.active -> ComicScreen(
+                comicUi(comic),
+                comicActions(comic) { saved ->
+                    comic.close()
+                    gallery.refresh()
+                    vm.load(saved)
+                },
+            )
             visitor != null -> {
                 val alone = MediaImage(id = -1, uri = visitor, folderId = 0, dateModified = 0)
                 Viewer(listOf(alone), alone.id, onClose = ::finish)
@@ -142,6 +159,12 @@ class EditorActivity : ComponentActivity() {
                 ),
                 onDismiss = { permissionsOpen = false },
             )
+        }
+        comic.message?.let {
+            LaunchedEffect(it) {
+                Toast.makeText(this@EditorActivity, it, Toast.LENGTH_LONG).show()
+                comic.message = null
+            }
         }
         remover.pending?.let {
             RemoveDialog(
