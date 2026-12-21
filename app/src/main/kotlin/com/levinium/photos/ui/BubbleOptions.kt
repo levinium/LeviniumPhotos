@@ -101,7 +101,7 @@ private const val PREVIEW_MARGIN = 2f
 private const val PREVIEW_SOUND_SHRINK = 1.5f
 private const val PREVIEW_SOUND_COLOR = 0xFFFFD43B.toInt()
 private const val TAIL_ACROSS = 0.25f
-private const val TAIL_DOWN = 0.8f
+private const val TAIL_DOWN = 1.2f
 
 /**
  * Outline and Shadow chips for a bubble; [onChange] gets (outline, shadow). A whisper is always

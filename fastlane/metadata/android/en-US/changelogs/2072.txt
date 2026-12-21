@@ -1,1 +1,2 @@
 - The bubble kind buttons show a small drawing of each kind.
+- A thought bubble's trail is three separate, evenly spaced dots.

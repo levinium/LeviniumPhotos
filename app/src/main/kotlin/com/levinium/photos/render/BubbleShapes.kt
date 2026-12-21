@@ -7,6 +7,7 @@ import com.levinium.photos.model.R
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -46,11 +47,11 @@ private const val CLOUD_BUMP_MAX = 0.6f
 /** Bumps sit this many bump radii apart round the cloud, and there are at least [CLOUD_MIN]. */
 private const val CLOUD_STEP = 1.3f
 private const val CLOUD_MIN = 7
-/** A thought's trail: three circles along the way to what it points at, shrinking. */
+/** A thought's trail: three shrinking dots (radii times the bump) out to what it points at. */
 @Suppress("MagicNumber")
-private val TRAIL_AT = floatArrayOf(0.25f, 0.55f, 0.85f)
-@Suppress("MagicNumber")
-private val TRAIL_SIZE = floatArrayOf(0.55f, 0.38f, 0.24f)
+private val TRAIL_SIZE = floatArrayOf(0.45f, 0.3f, 0.18f)
+/** The smallest gap between dots, and between the first dot and the cloud, times the first dot. */
+private const val TRAIL_GAP = 0.5f
 
 /** A caption's corners, times the text size. */
 private const val CAPTION_CORNER = 0.12f
@@ -95,12 +96,29 @@ object BubbleShapes {
         val angle = atan2((tip.y - cy) / box.height, (tip.x - cx) / box.width)
         val ex = cx + box.width / 2 * cos(angle)
         val ey = cy + box.height / 2 * sin(angle)
-        for (i in TRAIL_AT.indices) {
-            val x = ex + (tip.x - ex) * TRAIL_AT[i]
-            val y = ey + (tip.y - ey) * TRAIL_AT[i]
-            path.op(Path().apply { addCircle(x, y, bump * TRAIL_SIZE[i], Path.Direction.CW) }, Path.Op.UNION)
-        }
+        addTrail(path, P(ex, ey), tip, bump)
         return path
+    }
+
+    /**
+     * Separate dots from the cloud's edge [from] to [tip], the last ending at the tip, with even
+     * gaps so none touches the cloud or another dot. A short way shrinks the dots to fit.
+     */
+    private fun addTrail(path: Path, from: P, tip: P, bump: Float) {
+        val length = hypot(tip.x - from.x, tip.y - from.y)
+        if (length <= 0f) return
+        var radii = TRAIL_SIZE.map { it * bump }
+        val needed = radii.sum() * 2 + radii.size * radii[0] * TRAIL_GAP
+        if (needed > length) radii = radii.map { it * length / needed }
+        val gap = (length - radii.sum() * 2) / radii.size
+        val dx = (tip.x - from.x) / length
+        val dy = (tip.y - from.y) / length
+        var along = 0f
+        for (radius in radii) {
+            along += gap + radius
+            path.addCircle(from.x + dx * along, from.y + dy * along, radius, Path.Direction.CW)
+            along += radius
+        }
     }
 
     /** A spiky burst filling [box], with a sharp point out to [tip] if it is outside. */
