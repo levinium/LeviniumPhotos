@@ -1,0 +1,2 @@
+- Cancel and Apply buttons in every tool. Redo brings cancelled steps back.
+- The bottom bar keeps the open tool in view.

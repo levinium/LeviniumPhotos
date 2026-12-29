@@ -76,6 +76,10 @@ facts that a new session on any computer needs on top of it.
   picked mark, then (as tapping the open tool does) returns to `NONE`; Back on `NONE` closes the photo, asking Save copy / Discard /
   Cancel when `isDirty`. Closing returns to the viewer or gallery it was opened from, or ends the activity when another app
   sent the photo (`EditorActivity.broughtImage`). Keep `NONE` handled in every `when (vm.tool)`.
+- **Every open tool has Cancel and Apply** (`ui/ToolHeader.kt`). Open and close tools only through
+  `EditorViewModel.openTool`, which marks the tool's start in `History` (`beginTool`). Apply, Back,
+  tapping the open tool and switching tools all keep its changes; `cancelTool` goes back to the
+  start and leaves the steps ahead for Redo. The start is kept in the session file (`toolStart`).
 - **The gallery reads MediaStore** with `READ_MEDIA_IMAGES` (plus `READ_MEDIA_VISUAL_USER_SELECTED`
   on 14+, `READ_EXTERNAL_STORAGE` up to 32). It is optional: the system photo picker and
   `OpenDocument` stay as ways in that need no permission. No image-loading library: thumbnails

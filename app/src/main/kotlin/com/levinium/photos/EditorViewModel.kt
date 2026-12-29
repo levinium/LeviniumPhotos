@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -38,7 +37,6 @@ import com.levinium.photos.model.BubbleKind
 import com.levinium.photos.model.CropMath
 import com.levinium.photos.model.CropOp
 import com.levinium.photos.model.CropRatio
-import com.levinium.photos.model.DrawOp
 import com.levinium.photos.model.EditSteps
 import com.levinium.photos.model.EraseOp
 import com.levinium.photos.model.Filter
@@ -57,6 +55,8 @@ import com.levinium.photos.model.R
 import com.levinium.photos.model.RegionMode
 import com.levinium.photos.model.RegionOp
 import com.levinium.photos.model.RotateOp
+import com.levinium.photos.model.straightenedTo
+import com.levinium.photos.model.withCrop
 import com.levinium.photos.model.withReplaced
 import com.levinium.photos.model.Session
 import com.levinium.photos.model.ShapeKind
@@ -73,7 +73,6 @@ import com.levinium.photos.render.Renderer
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,8 +123,6 @@ private const val THUMB_MAX_SIDE = 240
 private const val LOG_TAG = "LeviniumRender"
 private const val SESSION_KEY = "session"
 private const val HALF_PIXEL = 0.5f
-private const val MAX_STRAIGHTEN = 45f
-private const val TENTHS = 10f
 
 /** Orientations tried when reading text: as captured, then a quarter turn either way, then upside down. */
 private val SCAN_TURNS: List<List<Op>> = listOf(
@@ -213,6 +210,8 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     private var draftScale = 1f
 
     var tool by mutableStateOf(Tool.NONE)
+        private set
+    private var ratioBefore = CropRatio.FREE
     var adjustParam by mutableStateOf(AdjustParam.BRIGHTNESS)
 
     /** Held down by the Before button: render without the colour step. */
@@ -473,6 +472,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     /** The stroke being erased, shown until the result is in. */
     var pendingErase by mutableStateOf<StrokeOp?>(null)
         private set
+    private var eraseJob: Job? = null
 
     /** Erases what [stroke] (straightened source pixels) covers and fills it in from around it. */
     fun erase(stroke: StrokeOp) {
@@ -485,7 +485,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         val points = stroke.points.map(unturn::map)
         val width = stroke.width * unturn.scale
         pendingErase = stroke
-        viewModelScope.launch {
+        eraseJob = viewModelScope.launch {
             try {
                 val started = SystemClock.elapsedRealtime()
                 val op = withContext(Dispatchers.Default) { eraser.patch(src, base, points, width) }
@@ -493,6 +493,8 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
                     Log.d(LOG_TAG, "erase in ${SystemClock.elapsedRealtime() - started} ms")
                 }
                 if (op != null && image == img) commit(ops + op.copy(id = newId()))
+                // Finished under another tool: cancelling that one must not drop the erase.
+                if (tool != Tool.ERASE) history.beginTool()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -652,6 +654,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         nextId = restore?.nextId ?: nextId
         tool = Tool.entries.firstOrNull { it.name == restore?.tool } ?: Tool.NONE
         cropRatio = CropRatio.entries.firstOrNull { it.name == restore?.cropRatio } ?: CropRatio.FREE
+        ratioBefore = cropRatio
         refreshFlags()
     }
 
@@ -734,6 +737,24 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         afterStep(if (applied == 0) "Back to the original" else "${history.index} of ${history.states.lastIndex} steps")
     }
 
+    /** Opens [next], or closes the open tool for [Tool.NONE], keeping what the last one changed. */
+    fun openTool(next: Tool) {
+        tool = next
+        selectedId = null
+        ratioBefore = cropRatio
+        history.beginTool()
+    }
+
+    /** Closes the open tool and drops what it changed; redo brings that back. */
+    fun cancelTool() {
+        eraseJob?.cancel()
+        cropRatio = ratioBefore
+        val before = ops
+        ops = history.cancelTool()
+        if (ops != before) afterStep("Cancelled. ${if (history.canRedo) "Redo" else "Undo"} brings the changes back")
+        openTool(Tool.NONE)
+    }
+
     private fun afterStep(note: String) {
         liveOps = null
         selectedId = selectedId?.takeIf { id -> ops.any { it.id == id } }
@@ -776,17 +797,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
     fun flip(horizontal: Boolean) = add(FlipOp(newId(), horizontal))
     fun resetOrientation() = commit(ops.filterNot { it is GeometryOp })
 
-    /** The single crop op is replaced in place, so re-editing never stacks crops. */
-    fun cropOpsWith(base: List<Op>, rect: R?): List<Op> {
-        val existing = base.firstOrNull { it is CropOp }
-        return when {
-            rect == null -> base.filterNot { it is CropOp }
-            existing != null -> base.map { if (it is CropOp) CropOp(it.id, rect) else it }
-            else -> base + CropOp(newId(), rect)
-        }
-    }
-
-    fun setCrop(rect: R?) = commit(cropOpsWith(ops, rect))
+    fun setCrop(rect: R?) = commit(ops.withCrop(rect, ::newId))
 
     // ---- straighten ----
 
@@ -804,23 +815,9 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
      */
     private fun straightenedOps(base: List<Op>, shown: Float): List<Op> {
         val img = image ?: return base
-        val w = img.bitmap.width.toFloat()
-        val h = img.bitmap.height.toFloat()
-        val deg = ((shown * turnSign).coerceIn(-MAX_STRAIGHTEN, MAX_STRAIGHTEN) * TENTHS).roundToInt() / TENTHS
-        val old = base.straightenDegrees()
-        if (deg == old) return base
-        val t = Affine.straighten(w, h, old).inverse().then(Affine.straighten(w, h, deg))
-        val rest = base.mapNotNull { op ->
-            when (op) {
-                is StraightenOp -> null
-                is DrawOp -> op.mapped(t)
-                else -> op
-            }
+        return base.straightenedTo(shown * turnSign, img.bitmap.width.toFloat(), img.bitmap.height.toFloat()) {
+            straightenId ?: newId().also { straightenId = it }
         }
-        if (deg == 0f) return rest
-        val id = base.filterIsInstance<StraightenOp>().firstOrNull()?.id
-            ?: straightenId ?: newId().also { straightenId = it }
-        return listOf(StraightenOp(id, deg)) + rest
     }
 
     fun previewStraighten(shown: Float) = setLive(straightenedOps(ops, shown))

@@ -253,3 +253,10 @@ fun distToRect(p: P, r: R): Float {
 
 /** These ops with [op] in place of the one with its id. */
 fun List<Op>.withReplaced(op: Op) = map { if (it.id == op.id) op else it }
+
+/** These ops cropped to [rect]: the single crop is replaced in place, so re-editing never stacks crops. */
+fun List<Op>.withCrop(rect: R?, newId: () -> Long): List<Op> = when {
+    rect == null -> filterNot { it is CropOp }
+    any { it is CropOp } -> map { if (it is CropOp) CropOp(it.id, rect) else it }
+    else -> this + CropOp(newId(), rect)
+}

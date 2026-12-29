@@ -200,8 +200,12 @@ filters shown as live thumbnails of your photo, each with a strength slider.
 - **Unlimited undo and redo.** Each undo or redo says what it did ("Undo: Arrow", "Redo: Box
   (5)"), so a change you cannot see on screen is not undone silently. Long-press **Undo** (or
   *Edit history* in the menu) for the list of every step, and tap one to go straight back to it.
-- **Back does the expected thing.** A photo opens with no tool picked. Back (or tapping the open
-  tool again) closes the tool; Back with no tool closes the photo, and asks first if there are
+- **A clear way out of every tool.** Each open tool has **Cancel** and **Apply** over its
+  options. Apply keeps what you did with it and closes it; Cancel puts the photo back to how it
+  was when you opened the tool, and **Redo** brings the cancelled steps back if you change your
+  mind.
+- **Back does the expected thing.** A photo opens with no tool picked. Back closes the open tool
+  and keeps its changes, as Apply does; Back with no tool closes the photo, and asks first if there are
   unsaved edits: **Save copy**, **Discard** or **Cancel**.
 - **Nothing lost in the background.** If Android closes the app while you are in another app,
   coming back to it from Recents reopens the photo with every edit and the whole undo history.
@@ -250,7 +254,8 @@ filters shown as live thumbnails of your photo, each with a strength slider.
 1. Take a screenshot and tap **Edit** in the screenshot preview, and pick **Levinium
    Photos** (choose *Always* to skip the picker next time). Or open the app, tap a photo in
    **Recent** or **Folders**, and tap **Edit**.
-2. Pick a tool from the bottom bar. Only one tool is active at a time:
+2. Pick a tool from the bottom bar. When you are done with it, tap **Apply** to keep the changes
+   or **Cancel** to drop them. Going straight to another tool also keeps them. In each tool:
    - Rows that are wider than the screen show a fade and an arrow at each edge with more to
      see. Swipe the row, or tap the arrow.
    - **Crop:** drag any edge or corner, or drag inside the frame to move it. Use the presets to
@@ -287,7 +292,7 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Erase:** pick a brush size and paint over what should go, a little past its edges.
      It is filled in when you lift your finger (about a second). Zoom in for small things.
    - **Blur:** drag a rectangle; choose Blur, Pixelate or Box first.
-4. Tap **Save**, or **Share**.
+3. Tap **Save**, or **Share**.
 
 ## Building
 
@@ -343,7 +348,7 @@ named as on the releases page, to `<build dir>/dist`. Each APK's version code is
 | State and actions | `EditorViewModel.kt` |
 | Canvas, gestures, overlays | `ui/EditorCanvas.kt`, `ui/ViewMap.kt` |
 | Top bar, dialogs | `ui/EditorScreen.kt` |
-| Tool bar and tool options | `ui/Tools.kt`, `ui/BubbleOptions.kt`, `ui/ActionTile.kt` |
+| Tool bar and tool options | `ui/Tools.kt`, `ui/ToolHeader.kt`, `ui/BubbleOptions.kt`, `ui/ActionTile.kt` |
 | Colour picker and eyedropper | `ui/ColorPicker.kt`, `ui/ColorFields.kt`, `ColorPickerState.kt`, `model/Hsv.kt` |
 | Picking, moving, resizing and turning marks | `ui/Selection.kt`, `ui/SelectionDraw.kt`, `model/Turn.kt` (unit tested) |
 | Comic bubble shapes and placement | `render/BubbleShapes.kt`, `render/Bubbles.kt` |

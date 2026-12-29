@@ -17,6 +17,29 @@ class History(initial: List<Op> = emptyList()) {
     val canRedo get() = index < states.lastIndex
     val isEdited get() = current.isNotEmpty()
 
+    /** The document when the open tool was opened, and its position then: what Cancel goes back to. */
+    private var toolState = initial
+    private var toolIndex = 0
+
+    /** [toolIndex] while that state is still in the list; undoing past it and editing replaces it. */
+    val toolStart: Int? get() = toolIndex.takeIf { list.getOrNull(it) == toolState }
+
+    /** A tool opens: Cancel returns to here. */
+    fun beginTool() {
+        toolState = current
+        toolIndex = index
+    }
+
+    /**
+     * Goes back to how things were when the tool opened. The steps made since stay ahead, so redo
+     * brings them back; if the starting state is no longer in the list it is added as a new step.
+     */
+    fun cancelTool(): List<Op> {
+        val start = toolStart
+        if (start != null) index = start else push(toolState)
+        return current
+    }
+
     fun push(next: List<Op>) {
         if (next == current) return
         while (list.lastIndex > index) list.removeAt(list.lastIndex)
@@ -42,11 +65,13 @@ class History(initial: List<Op> = emptyList()) {
     }
 
     companion object {
-        /** Rebuilds a history from what [states] and [index] reported. */
-        fun restore(states: List<List<Op>>, index: Int): History {
+        /** Rebuilds a history from what [states], [index] and [toolStart] reported. */
+        fun restore(states: List<List<Op>>, index: Int, toolStart: Int? = null): History {
             require(states.isNotEmpty() && index in states.indices)
             return History(states.first()).also {
                 it.list.addAll(states.drop(1))
+                it.index = toolStart?.takeIf(states.indices::contains) ?: index
+                it.beginTool()
                 it.index = index
             }
         }

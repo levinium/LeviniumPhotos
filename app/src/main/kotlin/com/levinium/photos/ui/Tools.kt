@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.BorderOuter
 import androidx.compose.material.icons.outlined.Contrast
 import android.graphics.Bitmap
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -82,6 +83,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.levinium.photos.BrushSize
@@ -132,6 +135,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private data class ToolDef(val tool: Tool, val label: String, val icon: ImageVector)
@@ -154,7 +158,11 @@ private val TOOLS = listOf(
     ToolDef(Tool.BLUR, "Blur", Icons.Filled.BlurOn),
 )
 
+/** What [tool] is called on its button and over its options. */
+internal fun toolLabel(tool: Tool) = TOOLS.firstOrNull { it.tool == tool }?.label.orEmpty()
+
 private val PANEL_HEIGHT = 76.dp
+private val TOOL_WIDTH = 72.dp
 private const val PAGE_FRACTION = 0.8f
 private const val MAX_STRAIGHTEN = 45f
 private const val HINT_ALPHA = 0.85f
@@ -163,23 +171,25 @@ private const val HINT_ALPHA = 0.85f
 @Composable
 fun ToolBar(vm: EditorViewModel, modifier: Modifier = Modifier) {
     val bg = MaterialTheme.colorScheme.surfaceContainer
+    val scroll = rememberScrollState()
+    KeepOpenToolInView(vm.tool, scroll)
     SwipeHintRow(
         bg,
         modifier.fillMaxWidth().background(bg).navigationBarsPadding(),
         Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        state = scroll,
     ) {
         TOOLS.forEach { def ->
             val selected = vm.tool == def.tool
             Column(
                 Modifier
-                    .width(72.dp)
+                    .width(TOOL_WIDTH)
                     .height(64.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                     .clickable {
-                        // Tapping the open tool again closes it, as Back does.
-                        vm.tool = if (selected) Tool.NONE else def.tool
-                        vm.selectedId = null
+                        // Tapping the open tool again closes it, as Back does. All three keep its changes.
+                        vm.openTool(if (selected) Tool.NONE else def.tool)
                     }
                     .testTag("tool-${def.tool.name.lowercase()}"),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -189,6 +199,20 @@ fun ToolBar(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 Text(def.label, style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+/** Scrolls [open] to the middle of the bar if its button is not wholly in view, as after typing a text. */
+@Composable
+private fun KeepOpenToolInView(open: Tool, scroll: ScrollState) {
+    val width = with(LocalDensity.current) { TOOL_WIDTH.roundToPx() }
+    LaunchedEffect(open) {
+        val index = TOOLS.indexOfFirst { it.tool == open }
+        val view = snapshotFlow { scroll.viewportSize }.first { it > 0 }
+        // One button's width at each end lies under the edge's chevron.
+        val left = index * width - scroll.value
+        val hidden = left < width && scroll.canScrollBackward || left + 2 * width > view && scroll.canScrollForward
+        if (index >= 0 && hidden) scroll.animateScrollTo(index * width - (view - width) / 2)
     }
 }
 
@@ -267,7 +291,7 @@ private fun OptionRow(content: @Composable () -> Unit) {
         Modifier.fillMaxWidth(),
         Modifier.padding(horizontal = 12.dp),
         Arrangement.spacedBy(8.dp),
-        content,
+        content = content,
     )
 }
 
@@ -281,9 +305,9 @@ private fun SwipeHintRow(
     modifier: Modifier = Modifier,
     rowModifier: Modifier = Modifier,
     arrangement: Arrangement.Horizontal = Arrangement.Start,
+    state: ScrollState = rememberScrollState(),
     content: @Composable () -> Unit,
 ) {
-    val state = rememberScrollState()
     val scope = rememberCoroutineScope()
     fun page(sign: Float) {
         scope.launch { state.animateScrollBy(sign * state.viewportSize * PAGE_FRACTION) }

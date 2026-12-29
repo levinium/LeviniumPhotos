@@ -22,8 +22,9 @@ data class Session(
     val states: List<List<Int>>,
     val index: Int,
     val saved: List<Int>,
+    val toolStart: Int? = null,
 ) {
-    val history: History get() = History.restore(states.map { s -> s.map(ops::get) }, index)
+    val history: History get() = History.restore(states.map { s -> s.map(ops::get) }, index, toolStart)
     val savedOps: List<Op> get() = saved.map(ops::get)
 
     fun encode(): String = JSON.encodeToString(serializer(), this)
@@ -57,6 +58,7 @@ data class Session(
                 states = states,
                 index = history.index,
                 saved = saved,
+                toolStart = history.toolStart,
             )
         }
 

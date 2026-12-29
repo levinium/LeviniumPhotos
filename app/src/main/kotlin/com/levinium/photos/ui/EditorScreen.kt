@@ -115,8 +115,7 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
         } else if (vm.selectedId != null) {
             vm.selectedId = null
         } else if (vm.tool != Tool.NONE) {
-            vm.tool = Tool.NONE
-            vm.selectedId = null
+            vm.openTool(Tool.NONE)
         } else {
             requestClose()
         }
@@ -236,7 +235,15 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                     TextEntryBar(draft, vm::typeText, vm::cancelText, vm::finishText)
                 } else {
                     // No tools for an image that could not be opened: they would wait for it forever.
-                    if (vm.tool != Tool.NONE) ToolOptions(vm, bars)
+                    if (vm.tool != Tool.NONE) {
+                        ToolHeader(
+                            toolLabel(vm.tool),
+                            onCancel = vm::cancelTool,
+                            onApply = { vm.openTool(Tool.NONE) },
+                            canApply = vm.pendingErase == null,
+                        )
+                        ToolOptions(vm, bars)
+                    }
                     ToolBar(vm)
                 }
             }
