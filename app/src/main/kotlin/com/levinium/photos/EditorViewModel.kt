@@ -2,7 +2,6 @@ package com.levinium.photos
 
 import android.Manifest
 import android.app.Application
-import android.app.RecoverableSecurityException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -13,7 +12,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +27,9 @@ import com.levinium.photos.detect.FaceDetector
 import com.levinium.photos.detect.ObjectEraser
 import com.levinium.photos.io.ImageIo
 import com.levinium.photos.io.LoadedImage
+import com.levinium.photos.io.Originals
 import com.levinium.photos.io.SessionStore
+import com.levinium.photos.io.WriteAccess
 import com.levinium.photos.model.AdjustOp
 import com.levinium.photos.model.AdjustParam
 import com.levinium.photos.model.Affine
@@ -55,6 +55,7 @@ import com.levinium.photos.model.R
 import com.levinium.photos.model.RegionMode
 import com.levinium.photos.model.RegionOp
 import com.levinium.photos.model.RotateOp
+import com.levinium.photos.model.overwriteBlock
 import com.levinium.photos.model.straightenedTo
 import com.levinium.photos.model.withCrop
 import com.levinium.photos.model.withReplaced
@@ -665,15 +666,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
             busy = true
             try {
                 val loaded = withContext(Dispatchers.IO) { ImageIo.load(getApplication(), uri) }
-                val (prev, drf) = withContext(Dispatchers.Default) {
-                    Previews.shrink(loaded.bitmap, PREVIEW_MAX_SIDE) to Previews.shrink(loaded.bitmap, DRAFT_MAX_SIDE)
-                }
-                // Closed, or another photo opened, while this one was loading.
-                if (sourceUri != uri) return@launch
-                prev.let { (b, s) -> preview = b; previewScale = s }
-                drf.let { (b, s) -> draft = b; draftScale = s }
-                image = loaded
-                resetEdit(restore)
+                show(loaded, restore) { sourceUri == uri }
             } catch (e: Exception) {
                 if (sourceUri == uri) loadError = e.message ?: e.javaClass.simpleName
             } finally {
@@ -681,6 +674,20 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
                 if (sourceUri == uri) busy = false
             }
         }
+    }
+
+    /** Puts [loaded] up for editing, unless by then it is no longer [wanted]. */
+    private suspend fun show(loaded: LoadedImage, restore: Session?, wanted: () -> Boolean = { true }) {
+        val (prev, drf) = withContext(Dispatchers.Default) {
+            Previews.shrink(loaded.bitmap, PREVIEW_MAX_SIDE) to Previews.shrink(loaded.bitmap, DRAFT_MAX_SIDE)
+        }
+        // Closed, or another photo opened, while this one was loading.
+        if (!wanted()) return
+        prev.let { (b, s) -> preview = b; previewScale = s }
+        drf.let { (b, s) -> draft = b; draftScale = s }
+        rendered = null
+        image = loaded
+        resetEdit(restore)
     }
 
     fun newId() = nextId++
@@ -908,34 +915,40 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
         }
     }
 
-    fun overwrite() {
+    /** True while the original is being written; the screen lets nothing else happen meanwhile. */
+    var overwriting by mutableStateOf(false)
+        private set
+
+    /** What stops the original from being overwritten, if anything. */
+    val overwriteBlock get() = image?.let { overwriteBlock(it.original, ops.isNotEmpty()) }
+
+    /**
+     * Replaces the original with the edited photo, which then is the photo being edited: the old
+     * steps are baked into the file, so keeping them would apply them twice after a restart.
+     * [then] runs once it is written (not when Android must ask first).
+     */
+    fun overwrite(then: (() -> Unit)? = null) {
         val img = image ?: return
         val uri = sourceUri ?: return
+        val app = getApplication<Application>()
         runOutput("Could not overwrite the original") {
-            val bmp = exportBitmap() ?: return@runOutput
-            try {
-                withContext(Dispatchers.IO) { ImageIo.overwrite(getApplication(), uri, bmp, img.mime) }
-                savedOps = ops
-                message = "Original overwritten"
-            } catch (e: SecurityException) {
-                val sender = writeAccessRequest(uri, e)
-                if (sender != null) {
-                    writeRequest = sender
-                } else {
-                    message = "This app was not given write access to the original. Use Save as copy."
+            when (val access = withContext(Dispatchers.IO) { Originals.access(app, uri) }) {
+                WriteAccess.Granted -> {
+                    overwriting = true
+                    val bmp = exportBitmap() ?: return@runOutput
+                    withContext(Dispatchers.IO) { Originals.overwrite(app, uri, bmp, img.original.mime) }
+                    val written = img.original.copy(width = bmp.width, height = bmp.height)
+                    show(img.copy(bitmap = bmp, original = written), restore = null)
+                    savedCopy = null
+                    persistSession()
+                    message = "Original overwritten"
+                    then?.invoke()
                 }
+                WriteAccess.NeedsStoragePermission -> needsStoragePermission = true
+                is WriteAccess.Ask -> writeRequest = access.sender
+                WriteAccess.Refused -> message = "Android does not let this app change the original. Save a copy."
             }
         }
-    }
-
-    private fun writeAccessRequest(uri: Uri, e: SecurityException): IntentSender? = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uri.authority == MediaStore.AUTHORITY ->
-            runCatching {
-                MediaStore.createWriteRequest(getApplication<Application>().contentResolver, listOf(uri)).intentSender
-            }.getOrNull()
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException ->
-            e.userAction.actionIntent.intentSender
-        else -> null
     }
 
     fun share() {
@@ -959,6 +972,7 @@ class EditorViewModel(app: Application, state: SavedStateHandle) : AndroidViewMo
                 message = "$failed: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 busy = false
+                overwriting = false
             }
         }
     }

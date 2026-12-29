@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
+import com.levinium.photos.model.OriginalInfo
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -22,16 +23,17 @@ private const val MAX_SIDE = 6000
 private const val JPEG_QUALITY = 95
 private const val EDITED_DIR = "Edited"
 
-data class LoadedImage(val bitmap: Bitmap, val mime: String, val displayName: String)
+/** A photo opened for editing; [original] describes its file, which may be larger than [bitmap]. */
+data class LoadedImage(val bitmap: Bitmap, val mime: String, val displayName: String, val original: OriginalInfo)
 
-/** Reading the picked image, and writing the result: a MediaStore copy, an overwrite or a share. */
+/** Reading the picked image, and writing the result: a MediaStore copy or a share. [Originals] overwrites. */
 object ImageIo {
 
     fun load(context: Context, uri: Uri): LoadedImage {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri) ?: "image/png"
         val name = queryName(context, uri) ?: "image"
-        return LoadedImage(decode(context, uri, MAX_SIDE), mime, name)
+        return LoadedImage(decode(context, uri, MAX_SIDE), mime, name, Originals.info(context, uri, mime))
     }
 
     /** The image the right way up, scaled down when its longest side is over [maxSide] pixels. */
@@ -150,13 +152,6 @@ object ImageIo {
         }
         return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
             ?: Uri.fromFile(file)
-    }
-
-    /** Overwrites [uri] in place, in the source's own format. Throws SecurityException without write access. */
-    fun overwrite(context: Context, uri: Uri, bitmap: Bitmap, sourceMime: String) {
-        val stream = context.contentResolver.openOutputStream(uri, "wt")
-            ?: error("Cannot open the original for writing")
-        stream.use { compress(bitmap, outputMime(sourceMime), it) }
     }
 
     /** Writes the result to the cache and returns a share intent through the FileProvider. */

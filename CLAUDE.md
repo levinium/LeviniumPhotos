@@ -73,8 +73,8 @@ facts that a new session on any computer needs on top of it.
   changes. Region areas become their turned bounds: they may grow, never shrink. The crop is
   not mapped.
 - **Back closes the innermost thing first.** A photo opens on `Tool.NONE`. Back first drops a
-  picked mark, then (as tapping the open tool does) returns to `NONE`; Back on `NONE` closes the photo, asking Save copy / Discard /
-  Cancel when `isDirty`. Closing returns to the viewer or gallery it was opened from, or ends the activity when another app
+  picked mark, then (as tapping the open tool does) returns to `NONE`; Back on `NONE` closes the photo, asking Save copy /
+  Overwrite original / Discard edits / Cancel when `isDirty`. Closing returns to the viewer or gallery it was opened from, or ends the activity when another app
   sent the photo (`EditorActivity.broughtImage`). Keep `NONE` handled in every `when (vm.tool)`.
 - **Every open tool has Cancel and Apply** (`ui/ToolHeader.kt`). Open and close tools only through
   `EditorViewModel.openTool`, which marks the tool's start in `History` (`beginTool`). Apply, Back,
@@ -144,6 +144,11 @@ facts that a new session on any computer needs on top of it.
   photo is not zoomed or is at its edge, so the pager can turn the page. Zoom maths is `model/Zoom.kt`.
 - **After Save copy, the viewer shows the copy, not the original** (`GalleryViewModel.viewCopy`). Going
   back to the original put its Share button one tap from sending what had just been hidden.
+- **Save never overwrites.** The Save button saves a copy; overwriting is only behind its arrow (`ui/SaveButton.kt`)
+  or the closing dialog, always through `OverwriteDialog`. `io/Originals.kt` checks write access first, makes the
+  whole new file in the cache, then writes it, putting the original back on failure. Only JPEG and PNG
+  (`model/Overwrite.kt`). Afterwards the written photo becomes the new base with an empty history and the
+  session is rewritten: old steps on the new file would be applied twice after a restart.
 - **Undo names its step** from the before/after op lists (`model/EditSteps.kt`, unit tested), so
   a new op type needs a name there. Multi-op actions (Hide found, Hide faces) must stay one
   `commit` so they undo as one step.

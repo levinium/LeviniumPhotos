@@ -206,7 +206,7 @@ filters shown as live thumbnails of your photo, each with a strength slider.
   mind.
 - **Back does the expected thing.** A photo opens with no tool picked. Back closes the open tool
   and keeps its changes, as Apply does; Back with no tool closes the photo, and asks first if there are
-  unsaved edits: **Save copy**, **Discard** or **Cancel**.
+  unsaved edits: **Save copy**, **Overwrite original**, **Discard edits** or **Cancel**.
 - **Nothing lost in the background.** If Android closes the app while you are in another app,
   coming back to it from Recents reopens the photo with every edit and the whole undo history.
 - **A crop that works at the edges.** The image always has at least 32 dp of free space on
@@ -244,9 +244,12 @@ filters shown as live thumbnails of your photo, each with a strength slider.
 - **Fast on large photos.** The editor works on a preview copy at most 2560 px on the long side,
   and on a 1280 px copy while a finger is moving a slider or drawing; saving always renders the
   full-resolution original.
-- **Save as copy** (the default) to `Pictures/Edited`, keeping PNG for PNG and JPEG for JPEG.
-  **Overwrite original** sits in the overflow menu behind a confirmation, and asks Android for
-  write access when the opening app did not grant it.
+- **Save** always writes a copy to `Pictures/Edited`, keeping PNG for PNG and JPEG for JPEG.
+- **Overwrite original**, when you do not want a copy: tap the arrow next to Save. It is shown in
+  red and names the photo and what is lost before it does anything, and Android may then ask you to
+  allow the change. The date the photo was taken is kept. It works on JPEG and PNG photos, and
+  not on ones another app opened as read-only. The new file is finished before the original is
+  touched, and the original is put back if writing fails.
 - **Share** through a `FileProvider`, without saving first.
 
 ## Using it
@@ -292,7 +295,7 @@ filters shown as live thumbnails of your photo, each with a strength slider.
    - **Erase:** pick a brush size and paint over what should go, a little past its edges.
      It is filled in when you lift your finger (about a second). Zoom in for small things.
    - **Blur:** drag a rectangle; choose Blur, Pixelate or Box first.
-3. Tap **Save**, or **Share**.
+3. Tap **Save** for a copy, the arrow next to it to overwrite the original instead, or **Share**.
 
 ## Building
 
@@ -343,7 +346,8 @@ named as on the releases page, to `<build dir>/dist`. Each APK's version code is
 | Rendering, blur, pixelate | `render/Renderer.kt` |
 | Adjustments and filters (model, colour maths) | `model/Adjust.kt` (unit tested) |
 | Applying adjustments to pixels | `render/Adjuster.kt` |
-| Load, save, overwrite, share | `io/ImageIo.kt` |
+| Load, save a copy, share | `io/ImageIo.kt` |
+| Overwrite the original | `io/Originals.kt`, `model/Overwrite.kt`, `ui/SaveDialogs.kt` |
 | Status and nav bar sizes | `SystemBars.kt` |
 | State and actions | `EditorViewModel.kt` |
 | Canvas, gestures, overlays | `ui/EditorCanvas.kt`, `ui/ViewMap.kt` |

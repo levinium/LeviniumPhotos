@@ -1,0 +1,2 @@
+- Overwrite original, behind the arrow next to Save. Save still makes a copy.
+- Overwriting keeps the date taken, and never leaves a half-written photo.

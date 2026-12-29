@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,12 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SaveAs
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +33,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +59,9 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var confirmOverwrite by remember { mutableStateOf(false) }
+    // The save under way, kept while Android asks for access: which kind, and whether to close after.
+    var overwriteChosen by rememberSaveable { mutableStateOf(false) }
+    var exitAfterSave by rememberSaveable { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
@@ -72,11 +70,28 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
         if (vm.isDirty && vm.loadError == null) confirmClose = true else onExit()
     }
 
+    fun save() {
+        val then = onExit.takeIf { exitAfterSave }
+        if (overwriteChosen) vm.overwrite(then) else vm.saveCopy(then)
+    }
+
+    fun saveCopy(exit: Boolean) {
+        overwriteChosen = false
+        exitAfterSave = exit
+        save()
+    }
+
+    fun askOverwrite(exit: Boolean) {
+        overwriteChosen = true
+        exitAfterSave = exit
+        confirmOverwrite = true
+    }
+
     val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) vm.overwrite() else vm.message = "Overwrite cancelled"
+        if (it.resultCode == Activity.RESULT_OK) save() else vm.message = "Not saved. The original is unchanged"
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) vm.saveCopy() else vm.message = "Storage permission is needed to save on this Android version"
+        if (it) save() else vm.message = "Storage permission is needed to save on this Android version"
     }
 
     LaunchedEffect(vm.message) {
@@ -150,33 +165,18 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
                     IconButton(onClick = vm::share, enabled = vm.image != null && !vm.busy) {
                         Icon(Icons.Filled.Share, contentDescription = "Share")
                     }
-                    Button(
-                        onClick = vm::saveCopy,
+                    SaveButton(
                         enabled = vm.image != null && !vm.busy,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    ) { Text("Save") }
+                        block = vm.overwriteBlock,
+                        onSaveCopy = { saveCopy(exit = false) },
+                        onOverwrite = { askOverwrite(exit = false) },
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "More options")
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Save as copy") },
-                                leadingIcon = { Icon(Icons.Outlined.FileCopy, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    vm.saveCopy()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Overwrite original…") },
-                                leadingIcon = { Icon(Icons.Outlined.SaveAs, contentDescription = null) },
-                                enabled = vm.sourceUri != null,
-                                onClick = {
-                                    menuOpen = false
-                                    confirmOverwrite = true
-                                },
-                            )
                             DropdownMenuItem(
                                 text = { Text("Edit history") },
                                 leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
@@ -250,41 +250,32 @@ fun EditorScreen(vm: EditorViewModel, bars: SystemBarSizes, onExit: () -> Unit) 
         }
     }
 
-    if (confirmOverwrite) {
-        AlertDialog(
-            onDismissRequest = { confirmOverwrite = false },
-            title = { Text("Overwrite the original?") },
-            text = { Text("The original image is replaced with the edited one. This cannot be undone.") },
-            confirmButton = {
-                Button(onClick = {
-                    confirmOverwrite = false
-                    vm.overwrite()
-                }) { Text("Overwrite original") }
+    val shown = vm.image
+    if (confirmOverwrite && shown != null) {
+        OverwriteDialog(
+            shown,
+            onOverwrite = {
+                confirmOverwrite = false
+                save()
             },
-            dismissButton = { TextButton(onClick = { confirmOverwrite = false }) { Text("Cancel") } },
+            onDismiss = { confirmOverwrite = false },
         )
     }
+    if (vm.overwriting) OverwritingDialog()
 
     if (confirmClose) {
-        AlertDialog(
-            onDismissRequest = { confirmClose = false },
-            title = { Text("Save your changes?") },
-            text = { Text("This photo has edits that are not saved yet.") },
-            confirmButton = {
-                Button(onClick = {
-                    confirmClose = false
-                    vm.saveCopy(then = onExit)
-                }) { Text("Save copy") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        confirmClose = false
-                        onExit()
-                    }) { Text("Discard edits") }
-                    TextButton(onClick = { confirmClose = false }) { Text("Cancel") }
-                }
-            },
+        fun closing(next: () -> Unit) = {
+            confirmClose = false
+            next()
+        }
+        CloseDialog(
+            vm.overwriteBlock,
+            CloseActions(
+                saveCopy = closing { saveCopy(exit = true) },
+                overwrite = closing { askOverwrite(exit = true) },
+                discard = closing(onExit),
+                dismiss = closing {},
+            ),
         )
     }
 
