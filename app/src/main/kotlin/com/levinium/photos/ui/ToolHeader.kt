@@ -19,13 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * The way out of an open tool, over its options: Cancel drops what the tool changed since it was
- * opened, Apply keeps it. [canApply] is false while the tool is still working on a change.
+ * The open tool's name, and the way out of it at the right, over its options: Cancel drops what
+ * the tool changed since it was opened, Apply keeps it. [canApply] is false while the tool is
+ * still working on a change.
  */
 @Composable
 fun ToolHeader(
@@ -42,15 +42,15 @@ fun ToolHeader(
             .padding(start = 12.dp, end = 12.dp, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalButton(onClick = onCancel) { IconAndText(Icons.Filled.Close, "Cancel") }
         Text(
             title,
-            Modifier.weight(1f).padding(horizontal = 8.dp),
+            Modifier.weight(1f).padding(horizontal = 4.dp),
             style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        FilledTonalButton(onClick = onCancel) { IconAndText(Icons.Filled.Close, "Cancel") }
+        Spacer(Modifier.width(8.dp))
         Button(onClick = onApply, enabled = canApply) { IconAndText(Icons.Filled.Check, "Apply") }
     }
 }

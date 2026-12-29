@@ -1,0 +1,1 @@
+- Cancel and Apply sit next to each other in every tool.
